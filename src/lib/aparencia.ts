@@ -71,7 +71,7 @@ export const PALETAS: Paleta[] = [
     id: "solido",
     nome: "Petróleo sólido",
     descricao: "Menu inteiro na cor da marca",
-    claro: { menu: "#0c5a55", menuTexto: "#d5efec", fundo: "#f6f7f9", acento: "#e8c583" },
+    claro: { menu: "#09443f", menuTexto: "#eef9f7", fundo: "#f6f7f9", acento: "#e8c583" },
     escuro: { menu: "#071a18", menuTexto: "#a9ddd8", fundo: "#0b0e13", acento: "#ddb257" },
   },
   {
@@ -207,7 +207,7 @@ export const PALETAS: Paleta[] = [
     nome: "Junho Vermelho",
     descricao: "Vermelho (serve para Dezembro Vermelho)",
     comemorativa: true,
-    claro: { menu: "#8e1b22", menuTexto: "#fde2e3", fundo: "#fcf7f7", acento: "#c62832" },
+    claro: { menu: "#7a141b", menuTexto: "#fff0f0", fundo: "#fcf7f7", acento: "#c62832" },
     escuro: { menu: "#2b0a0d", menuTexto: "#f6d5d7", fundo: "#130809", acento: "#e2464f" },
   },
   {
@@ -247,7 +247,7 @@ export const PALETAS: Paleta[] = [
     nome: "Outubro Rosa",
     descricao: "Rosa forte no menu",
     comemorativa: true,
-    claro: { menu: "#c2185b", menuTexto: "#ffe4ef", fundo: "#fdf6f9", acento: "#d6336c" },
+    claro: { menu: "#9c1048", menuTexto: "#fff0f6", fundo: "#fdf6f9", acento: "#d6336c" },
     escuro: { menu: "#3a0d22", menuTexto: "#f9d5e5", fundo: "#14090e", acento: "#ec5f93" },
   },
   {

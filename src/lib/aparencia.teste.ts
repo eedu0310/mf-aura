@@ -108,6 +108,43 @@ const semCss = PALETAS.filter((p) => p.id !== "aura").filter(
 );
 igual(semCss.map((p) => p.id), [], "toda paleta tem cor no CSS");
 
+// ---- contraste do menu (30/11/2026: "olhe como ficou sem contraste", Petróleo sólido)
+// Texto do menu ≥ 7:1; títulos das seções e texto do item ativo ≥ 4,5:1 (WCAG AA).
+{
+  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = (c: number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const razao = (a: number[], b: number[]) => {
+    const x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const mistura = (a: number[], b: number[], p: number) => a.map((v, i) => Math.round(v * p + b[i] * (1 - p)));
+  const cor = (s: string, base: number[]) => {
+    const m = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(s);
+    return m ? mistura([+m[1], +m[2], +m[3]], base, +m[4]) : hex(s);
+  };
+  const mix = /--aura-graphite-soft: color-mix\(in srgb, var\(--pal-menu-texto\) (\d+)%/.exec(css);
+  igual(!!mix, true, "achei a mistura dos títulos do menu no CSS");
+  const p = mix ? Number(mix[1]) / 100 : 0;
+  const regras: Record<string, { claro?: Record<string, string>; escuro?: Record<string, string> }> = {};
+  for (const m of css.matchAll(/^html(\.dark)?\[data-paleta="(\w+)"\] \{([^}]*)\}/gm)) {
+    const v = Object.fromEntries([...m[3].matchAll(/--pal-([\w-]+):\s*([^;]+);/g)].map((x) => [x[1], x[2].trim()]));
+    (regras[m[2]] ??= {})[m[1] ? "escuro" : "claro"] = v;
+  }
+  const ruins: string[] = [];
+  for (const [id, r] of Object.entries(regras)) {
+    for (const modo of ["claro", "escuro"] as const) {
+      const v = modo === "escuro" ? { ...r.claro, ...r.escuro } : { ...r.claro };
+      const menu = hex(v.menu), texto = hex(v["menu-texto"]);
+      const fundoAtivo = v["ativo-fundo"] ? cor(v["ativo-fundo"], menu) : hex(v.acento);
+      if (razao(texto, menu) < 7) ruins.push(`${id}/${modo}: texto do menu`);
+      if (razao(mistura(texto, menu, p), menu) < 4.5) ruins.push(`${id}/${modo}: títulos das seções`);
+      if (razao(hex(v["ativo-texto"] ?? "#ffffff"), fundoAtivo) < 4.5) ruins.push(`${id}/${modo}: item ativo`);
+    }
+  }
+  igual(ruins, [], "toda paleta com contraste para ler o menu");
+}
+
 // ---- paleta pessoal (Configurações do vendedor)
 {
   const guardado: Record<string, string> = {};
