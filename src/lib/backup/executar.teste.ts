@@ -16,6 +16,7 @@ import {
   diaDoBackup,
   nomesDoDia,
   EXCLUIDOS_DO_SISTEMA,
+  ehLimiteDoGoogle,
 } from "./executar";
 
 let passou = 0;
@@ -96,6 +97,11 @@ conferir("lista vazia não quebra", antigosParaApagar([], HOJE, TUDO_OK), []);
 // ---- o pacote do sistema leva o programa, não o que se refaz sozinho
 conferir("node_modules e .next ficam de fora", ["node_modules", ".next", ".backups", ".whatsapp-sessions"].every((p) => EXCLUIDOS_DO_SISTEMA.includes(p)), true);
 conferir("o código e o .git não ficam de fora", ["src", ".git", "supabase", "deploy"].some((p) => EXCLUIDOS_DO_SISTEMA.includes(p)), false);
+
+// ---- Drive: limite de velocidade do Google tenta de novo (27 e 28/11/2026)
+conferir("rateLimitExceeded é limite", ehLimiteDoGoogle("Failed to copy: googleapi: Error 403: User Rate Limit Exceeded, rateLimitExceeded"), true);
+conferir("429 é limite", ehLimiteDoGoogle("HTTP 429 Too Many Requests"), true);
+conferir("arquivo inexistente não é limite", ehLimiteDoGoogle("directory not found"), false);
 
 if (falhas.length) {
   console.error(`${falhas.length} verificação(ões) falharam:\n\n${falhas.join("\n\n")}`);

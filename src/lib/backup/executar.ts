@@ -97,7 +97,7 @@ export interface ResultadoBackup {
   /** Arquivo .tar.gz com o programa (a pasta do AURA, sem node_modules/.next), ou null se falhou. */
   sistema: string | null;
   /** O que subiu para o Supabase Storage (bucket "backups"), ou o motivo de não ter subido. */
-  nuvem: { enviados: string[]; apagados: string[]; erro: string | null };
+  nuvem: { enviados: string[]; apagados: string[]; erro: string | null; soNoDrive: string[] };
   /** Cópia no Google Drive do dono, pelo rclone: "ok: …", "não configurado (…)" ou "FALHOU: …". */
   drive: string;
 }
@@ -351,6 +351,36 @@ export const CONFIG_RCLONE = process.env.AURA_RCLONE_CONFIG || "/etc/aura/rclone
 const comConfig = (args: string[]) => (fs.existsSync(CONFIG_RCLONE) ? [...args, "--config", CONFIG_RCLONE] : args);
 export const PASTA_NO_DRIVE = "AURA Backups";
 
+/** O Google respondeu "devagar" (limite de uso da API do Drive)? */
+export function ehLimiteDoGoogle(mensagem: string): boolean {
+  return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|\b(403|429)\b|too many requests/i.test(mensagem);
+}
+
+/*
+ * Nos dias 27 e 28/11/2026 o Drive recusou o envio com "rateLimitExceeded"
+ * (limite de velocidade da API do Google) e a noite ficou sem cópia fora da
+ * VPS. Agora: no máximo 4 operações por segundo, mais tentativas internas do
+ * rclone e, se o Google ainda assim recusar, até 3 rodadas com espera de 20
+ * e 40 segundos entre elas.
+ */
+async function copiarComPaciencia(arquivo: string, destino: string): Promise<void> {
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      await rodar(
+        "rclone",
+        comConfig(["copy", arquivo, destino, "--retries", "3", "--low-level-retries", "20", "--tpslimit", "4"]),
+        15 * 60_000,
+      );
+      return;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (tentativa >= 3 || !ehLimiteDoGoogle(msg)) throw e;
+      // Esperas curtas: o cron corta a chamada em 5 minutos.
+      await new Promise((r) => setTimeout(r, tentativa * 20_000));
+    }
+  }
+}
+
 export async function enviarParaDrive(arquivos: string[], dia: string): Promise<string> {
   let remotos = "";
   try {
@@ -364,7 +394,7 @@ export async function enviarParaDrive(arquivos: string[], dia: string): Promise<
   const destino = `${REMOTO_DRIVE}:${PASTA_NO_DRIVE}/${dia}`;
   try {
     // Qualquer arquivo que falhar cai no catch: nada antigo é apagado.
-    for (const a of arquivos) await rodar("rclone", comConfig(["copy", a, destino, "--retries", "3"]), 10 * 60_000);
+    for (const a of arquivos) await copiarComPaciencia(a, destino);
     // Hoje subiu inteiro: saem as pastas dos dias anteriores (só dentro de "AURA Backups").
     const raiz = `${REMOTO_DRIVE}:${PASTA_NO_DRIVE}`;
     const listadas = (await rodar("rclone", comConfig(["lsf", raiz, "--dirs-only"]), 60_000).catch(() => "")).split("\n");
@@ -410,6 +440,13 @@ async function subirParaNuvem(
   const apagados: string[] = [];
   const falhas: string[] = [];
   /*
+   * O bucket do Supabase tem teto por arquivo (50 MB no plano). O banco
+   * (~20 MB) cabe; o pacote das sessões e o do sistema não. Esses vão inteiros
+   * para o Drive, então aqui não é falha: a Sentinela acusava "Backup não
+   * chegou à nuvem" (crítico) toda manhã por isso (30/11/2026).
+   */
+  const soNoDrive: string[] = [];
+  /*
    * Cada arquivo sobe por conta própria: antes, o pacote de sessões grande
    * demais derrubava o envio inteiro e a limpeza dos antigos na nuvem nunca
    * rodava. Agora o banco sobe mesmo que as sessões falhem, e o motivo vai
@@ -428,7 +465,13 @@ async function subirParaNuvem(
       if (error) throw new Error(error.message);
       enviados.push(nome);
     } catch (e) {
-      falhas.push(`${nome}: ${e instanceof Error ? e.message : String(e)}`);
+      const msg = e instanceof Error ? e.message : String(e);
+      // O banco tem de caber sempre: só sessões e sistema podem ficar só no Drive.
+      if (nome !== nomesDoDia(dia).dados && /exceeded the maximum allowed size|maximum allowed size|grande demais|Payload too large|\b413\b/i.test(msg)) {
+        soNoDrive.push(nome);
+      } else {
+        falhas.push(`${nome}: ${msg}`);
+      }
     }
   }
   try {
@@ -451,7 +494,7 @@ async function subirParaNuvem(
   } catch (e) {
     falhas.push(e instanceof Error ? e.message : String(e));
   }
-  return { enviados, apagados, erro: falhas.length ? falhas.join(" | ") : null };
+  return { enviados, apagados, erro: falhas.length ? falhas.join(" | ") : null, soNoDrive };
 }
 
 export async function executarBackup(

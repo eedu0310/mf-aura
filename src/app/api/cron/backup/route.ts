@@ -86,7 +86,9 @@ export async function GET(request: Request) {
       sessoes: r.sessoes ? path.basename(r.sessoes) : null,
       sistema: r.sistema ? path.basename(r.sistema) : "FALHOU: não consegui empacotar a pasta do AURA",
       apagados: r.apagados,
-      nuvem: r.nuvem.erro ? `FALHOU: ${r.nuvem.erro}` : `ok: ${r.nuvem.enviados.join(", ")}`,
+      nuvem: r.nuvem.erro
+        ? `FALHOU: ${r.nuvem.erro}`
+        : `ok: ${r.nuvem.enviados.join(", ")}${r.nuvem.soNoDrive.length ? ` (só no Drive, grandes demais para a nuvem: ${r.nuvem.soNoDrive.join(", ")})` : ""}`,
       drive: r.drive,
     };
   });
