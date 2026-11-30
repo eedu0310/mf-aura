@@ -25,7 +25,19 @@ export type IdPaleta =
   | "vinho"
   | "ameixa"
   | "natal"
-  | "blackfriday";
+  | "blackfriday"
+  | "anonovo"
+  | "branco"
+  | "roxo"
+  | "maes"
+  | "namorados"
+  | "vermelho"
+  | "junina"
+  | "pais"
+  | "amarelo"
+  | "farroupilha"
+  | "outubrorosa"
+  | "novembroazul";
 
 export type IdFundo = "liso" | "pontos" | "quadriculado" | "diagonal" | "tijolo" | "chamas" | "degrade" | "colunas";
 
@@ -148,6 +160,104 @@ export const PALETAS: Paleta[] = [
     claro: { menu: "#0d0d0d", menuTexto: "#ece7dc", fundo: "#f6f5f2", acento: "#b8862b" },
     escuro: { menu: "#050505", menuTexto: "#ece7dc", fundo: "#08080a", acento: "#ddb257" },
   },
+  // Datas do ano (30/11/2026): as campanhas de cada mês e as datas do comércio.
+  // Uma paleta pode servir a mais de uma data (o amarelo é de maio, julho e setembro).
+  {
+    id: "anonovo",
+    nome: "Ano Novo",
+    descricao: "Branco e dourado (serve para Agosto Dourado)",
+    comemorativa: true,
+    claro: { menu: "#ffffff", menuTexto: "#2a2418", fundo: "#fbfaf6", acento: "#b8892b" },
+    escuro: { menu: "#13110c", menuTexto: "#f1e8d2", fundo: "#0b0a07", acento: "#dcb257" },
+  },
+  {
+    id: "branco",
+    nome: "Janeiro Branco",
+    descricao: "Branco e azul calmo",
+    comemorativa: true,
+    claro: { menu: "#ffffff", menuTexto: "#1f2933", fundo: "#f7f8fa", acento: "#4f7695" },
+    escuro: { menu: "#15191e", menuTexto: "#eef1f4", fundo: "#0c0f12", acento: "#8fb0c9" },
+  },
+  {
+    id: "roxo",
+    nome: "Fevereiro Roxo",
+    descricao: "Roxo forte no menu",
+    comemorativa: true,
+    claro: { menu: "#4b1d78", menuTexto: "#eadcf8", fundo: "#f9f6fc", acento: "#7b3fbf" },
+    escuro: { menu: "#1e0f33", menuTexto: "#e4d4f6", fundo: "#0f0a17", acento: "#a06ee0" },
+  },
+  {
+    id: "maes",
+    nome: "Dia das Mães",
+    descricao: "Rosé e orquídea",
+    comemorativa: true,
+    claro: { menu: "#f6ecf3", menuTexto: "#3d2236", fundo: "#fcf8fb", acento: "#b04a8a" },
+    escuro: { menu: "#1e1220", menuTexto: "#f1dff0", fundo: "#120b13", acento: "#cf6aa8" },
+  },
+  {
+    id: "namorados",
+    nome: "Dia dos Namorados",
+    descricao: "Bordô e vermelho paixão",
+    comemorativa: true,
+    claro: { menu: "#7d1530", menuTexto: "#ffe3ea", fundo: "#fff7f8", acento: "#d81f55" },
+    escuro: { menu: "#2a0a14", menuTexto: "#f7d6df", fundo: "#14070b", acento: "#f0507e" },
+  },
+  {
+    id: "vermelho",
+    nome: "Junho Vermelho",
+    descricao: "Vermelho (serve para Dezembro Vermelho)",
+    comemorativa: true,
+    claro: { menu: "#8e1b22", menuTexto: "#fde2e3", fundo: "#fcf7f7", acento: "#c62832" },
+    escuro: { menu: "#2b0a0d", menuTexto: "#f6d5d7", fundo: "#130809", acento: "#e2464f" },
+  },
+  {
+    id: "junina",
+    nome: "Festa Junina",
+    descricao: "Madeira e laranja de fogueira",
+    comemorativa: true,
+    claro: { menu: "#5b2c0f", menuTexto: "#fbe8cf", fundo: "#fdf8ef", acento: "#d9620b" },
+    escuro: { menu: "#24140a", menuTexto: "#f5e1c4", fundo: "#120c07", acento: "#f08a2c" },
+  },
+  {
+    id: "pais",
+    nome: "Dia dos Pais",
+    descricao: "Azul-marinho e couro",
+    comemorativa: true,
+    claro: { menu: "#1f2a36", menuTexto: "#e6e1d6", fundo: "#f6f4f0", acento: "#a0642c" },
+    escuro: { menu: "#0f151c", menuTexto: "#e6e1d6", fundo: "#0a0d11", acento: "#c27b3a" },
+  },
+  {
+    id: "amarelo",
+    nome: "Setembro Amarelo",
+    descricao: "Amarelo (serve para Maio e Julho Amarelo)",
+    comemorativa: true,
+    claro: { menu: "#fbd23a", menuTexto: "#2b2206", fundo: "#fffbec", acento: "#a86f00" },
+    escuro: { menu: "#241d05", menuTexto: "#f7e7a8", fundo: "#110f06", acento: "#f0b81c" },
+  },
+  {
+    id: "farroupilha",
+    nome: "Semana Farroupilha",
+    descricao: "Verde, vermelho e amarelo do Rio Grande",
+    comemorativa: true,
+    claro: { menu: "#0f5132", menuTexto: "#fff3c4", fundo: "#fbfaf3", acento: "#c8102e" },
+    escuro: { menu: "#08291a", menuTexto: "#f5e7b0", fundo: "#0a0f0b", acento: "#e03a4f" },
+  },
+  {
+    id: "outubrorosa",
+    nome: "Outubro Rosa",
+    descricao: "Rosa forte no menu",
+    comemorativa: true,
+    claro: { menu: "#c2185b", menuTexto: "#ffe4ef", fundo: "#fdf6f9", acento: "#d6336c" },
+    escuro: { menu: "#3a0d22", menuTexto: "#f9d5e5", fundo: "#14090e", acento: "#ec5f93" },
+  },
+  {
+    id: "novembroazul",
+    nome: "Novembro Azul",
+    descricao: "Azul forte no menu (serve para Abril Azul)",
+    comemorativa: true,
+    claro: { menu: "#0d3b75", menuTexto: "#dbe9fb", fundo: "#f4f8fd", acento: "#1f6fd1" },
+    escuro: { menu: "#081d3a", menuTexto: "#d3e3f8", fundo: "#070c16", acento: "#4d94ea" },
+  },
 ];
 
 export interface Fundo {
@@ -182,6 +292,25 @@ export const AGENDA_SUGERIDA: ItemAgenda[] = [
   { id: "inverno", nome: "Temporada de inverno", paleta: "inverno", inicio: "06-01", fim: "08-31", ativo: false },
   { id: "blackfriday", nome: "Black Friday", paleta: "blackfriday", inicio: "11-20", fim: "11-30", ativo: false },
   { id: "natal", nome: "Natal", paleta: "natal", inicio: "12-01", fim: "12-26", ativo: false },
+  { id: "anonovo", nome: "Ano Novo", paleta: "anonovo", inicio: "12-27", fim: "01-06", ativo: false },
+  { id: "janeirobranco", nome: "Janeiro Branco", paleta: "branco", inicio: "01-01", fim: "01-31", ativo: false },
+  { id: "fevereiroroxo", nome: "Fevereiro Roxo", paleta: "roxo", inicio: "02-01", fim: "02-29", ativo: false },
+  { id: "marcolilas", nome: "Março Lilás", paleta: "ameixa", inicio: "03-01", fim: "03-31", ativo: false },
+  { id: "abrilazul", nome: "Abril Azul", paleta: "novembroazul", inicio: "04-01", fim: "04-30", ativo: false },
+  { id: "maioamarelo", nome: "Maio Amarelo", paleta: "amarelo", inicio: "05-01", fim: "05-31", ativo: false },
+  // O 2º domingo de maio cai sempre entre 8 e 14.
+  { id: "maes", nome: "Dia das Mães", paleta: "maes", inicio: "05-01", fim: "05-14", ativo: false },
+  { id: "junhovermelho", nome: "Junho Vermelho", paleta: "vermelho", inicio: "06-01", fim: "06-30", ativo: false },
+  { id: "namorados", nome: "Dia dos Namorados", paleta: "namorados", inicio: "06-01", fim: "06-12", ativo: false },
+  { id: "junina", nome: "Festa Junina", paleta: "junina", inicio: "06-13", fim: "06-29", ativo: false },
+  { id: "julhoamarelo", nome: "Julho Amarelo", paleta: "amarelo", inicio: "07-01", fim: "07-31", ativo: false },
+  // O 2º domingo de agosto cai sempre entre 8 e 14.
+  { id: "pais", nome: "Dia dos Pais", paleta: "pais", inicio: "08-01", fim: "08-14", ativo: false },
+  { id: "agostodourado", nome: "Agosto Dourado", paleta: "anonovo", inicio: "08-01", fim: "08-31", ativo: false },
+  { id: "setembroamarelo", nome: "Setembro Amarelo", paleta: "amarelo", inicio: "09-01", fim: "09-30", ativo: false },
+  { id: "farroupilha", nome: "Semana Farroupilha", paleta: "farroupilha", inicio: "09-13", fim: "09-20", ativo: false },
+  { id: "outubrorosa", nome: "Outubro Rosa", paleta: "outubrorosa", inicio: "10-01", fim: "10-31", ativo: false },
+  { id: "novembroazul", nome: "Novembro Azul", paleta: "novembroazul", inicio: "11-01", fim: "11-30", ativo: false },
 ];
 
 export interface ConfigAparencia {
@@ -243,12 +372,34 @@ export function dentroDaJanela(dia: string, inicio: string, fim: string): boolea
   return inicio <= fim ? dia >= inicio && dia <= fim : dia >= inicio || dia <= fim;
 }
 
+/** Dia do ano de "MM-DD" (num ano bissexto, para o 29/02 caber). */
+function diaDoAno(mmdd: string): number {
+  const [m, d] = mmdd.split("-").map(Number);
+  return Math.round((Date.UTC(2024, m - 1, d) - Date.UTC(2024, 0, 1)) / 86_400_000) + 1;
+}
+
+/** Quantos dias a janela tem (a que vira o ano também). */
+export function duracaoDaJanela(inicio: string, fim: string): number {
+  const i = diaDoAno(inicio);
+  const f = diaDoAno(fim);
+  return i <= f ? f - i + 1 : 366 - i + f + 1;
+}
+
 /**
- * A paleta que vale hoje: a da primeira data comemorativa ligada que cobre o
- * dia; senão, a escolhida pelo gestor.
+ * A paleta que vale hoje: a da data comemorativa ligada que cobre o dia;
+ * senão, a escolhida pelo gestor.
+ *
+ * Se duas ligadas se cruzam, vale a MAIS CURTA (a mais específica): o Dia dos
+ * Pais dentro da temporada de inverno, a Semana Farroupilha dentro do Setembro
+ * Amarelo, a Black Friday dentro do Novembro Azul. Empate: a que está mais
+ * acima na lista.
  */
 export function paletaDoDia(c: ConfigAparencia, dia: string = hojeMMDD()): { paleta: IdPaleta; data: ItemAgenda | null } {
-  const data = c.agenda.find((a) => a.ativo && dentroDaJanela(dia, a.inicio, a.fim)) ?? null;
+  let data: ItemAgenda | null = null;
+  for (const a of c.agenda) {
+    if (!a.ativo || !dentroDaJanela(dia, a.inicio, a.fim)) continue;
+    if (!data || duracaoDaJanela(a.inicio, a.fim) < duracaoDaJanela(data.inicio, data.fim)) data = a;
+  }
   return { paleta: data ? data.paleta : c.paleta, data };
 }
 

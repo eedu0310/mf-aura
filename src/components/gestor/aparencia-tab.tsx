@@ -355,7 +355,7 @@ export function AparenciaTab() {
           })}
         </div>
         <p className="mt-3 text-xs text-aura-graphite-soft">
-          Se duas datas se cruzarem, vale a que estiver mais acima na lista. Período que vira o ano (por exemplo, 20/12 até 06/01) funciona.
+          Se duas datas ligadas se cruzarem, vale a mais curta (o Dia dos Pais dentro do inverno, a Black Friday dentro do Novembro Azul). Período que vira o ano (por exemplo, 20/12 até 06/01) funciona.
         </p>
       </Card>
     </div>

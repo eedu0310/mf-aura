@@ -3,7 +3,18 @@
  * segura do que vem do banco.
  * Rodar: npx tsx src/lib/aparencia.teste.ts
  */
-import { dentroDaJanela, hojeMMDD, normalizarAparencia, paletaDoDia, type ConfigAparencia } from "./aparencia";
+import {
+  AGENDA_SUGERIDA,
+  PALETAS,
+  dentroDaJanela,
+  duracaoDaJanela,
+  ehPaleta,
+  hojeMMDD,
+  normalizarAparencia,
+  paletaDoDia,
+  type ConfigAparencia,
+} from "./aparencia";
+import fs from "node:fs";
 
 let falhas = 0;
 let total = 0;
@@ -50,6 +61,48 @@ igual(lido.agenda.map((a) => a.id), ["x"], "só as datas válidas ficam");
 igual(normalizarAparencia(null).paleta, "aura", "sem nada, o padrão");
 igual(/^\d{2}-\d{2}$/.test(hojeMMDD(new Date("2026-12-31T23:30:00-03:00"))), true, "hoje no formato MM-DD");
 igual(hojeMMDD(new Date("2027-01-01T01:00:00Z")), "12-31", "hoje é o dia de São Paulo, não o UTC");
+
+// ---- datas do ano (30/11/2026)
+igual(duracaoDaJanela("12-01", "12-26"), 26, "Natal tem 26 dias");
+igual(duracaoDaJanela("12-27", "01-06"), 11, "Ano Novo vira o ano: 11 dias");
+igual(duracaoDaJanela("02-01", "02-29"), 29, "fevereiro com 29");
+
+const tudoLigado: ConfigAparencia = {
+  paleta: "aura",
+  fundoPipeline: "liso",
+  agenda: AGENDA_SUGERIDA.map((a) => ({ ...a, ativo: true })),
+};
+const vale = (dia: string) => paletaDoDia(tudoLigado, dia).data?.id;
+igual(vale("08-10"), "pais", "Dia dos Pais vence o inverno e o Agosto Dourado");
+igual(vale("08-20"), "agostodourado", "Agosto Dourado vence o inverno");
+igual(vale("09-15"), "farroupilha", "Semana Farroupilha vence o Setembro Amarelo");
+igual(vale("09-25"), "setembroamarelo", "depois da Farroupilha, Setembro Amarelo");
+igual(vale("11-25"), "blackfriday", "Black Friday vence o Novembro Azul");
+igual(vale("11-05"), "novembroazul", "começo de novembro é Novembro Azul");
+igual(vale("10-12"), "outubrorosa", "outubro é rosa");
+igual(vale("12-31"), "anonovo", "31/12 é Ano Novo");
+igual(vale("01-03"), "anonovo", "03/01 ainda é Ano Novo, não Janeiro Branco");
+igual(vale("01-20"), "janeirobranco", "20/01 é Janeiro Branco");
+igual(vale("05-10"), "maes", "Dia das Mães vence o Maio Amarelo");
+igual(vale("06-12"), "namorados", "12/06 é Dia dos Namorados");
+igual(vale("06-24"), "junina", "São João é Festa Junina");
+igual(vale("07-15"), "julhoamarelo", "Julho Amarelo vence o inverno");
+igual(paletaDoDia({ ...tudoLigado, agenda: [
+  { id: "a", nome: "A", paleta: "vinho", inicio: "03-01", fim: "03-10", ativo: true },
+  { id: "b", nome: "B", paleta: "oliva", inicio: "03-05", fim: "03-14", ativo: true },
+] }, "03-07").data?.id, "a", "empate de duração: vale a de cima");
+
+igual(AGENDA_SUGERIDA.every((a) => ehPaleta(a.paleta)), true, "toda sugestão usa uma paleta que existe");
+igual(new Set(AGENDA_SUGERIDA.map((a) => a.id)).size, AGENDA_SUGERIDA.length, "sugestões sem id repetido");
+igual(AGENDA_SUGERIDA.every((a) => !a.ativo), true, "sugestões começam desligadas");
+igual(PALETAS.every((p) => /^[a-z]+$/.test(p.id)), true, "id de paleta só com letras (o script do <head> exige)");
+
+// Toda paleta (fora a original) tem as cores no CSS, claro e escuro.
+const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const semCss = PALETAS.filter((p) => p.id !== "aura").filter(
+  (p) => !css.includes(`html[data-paleta="${p.id}"]`) || !css.includes(`html.dark[data-paleta="${p.id}"]`),
+);
+igual(semCss.map((p) => p.id), [], "toda paleta tem cor no CSS");
 
 console.log(`  ${total - falhas}/${total} conferências ok`);
 if (falhas) process.exit(1);
