@@ -231,7 +231,9 @@ export async function POST(request: Request) {
     .eq("id", envio.lead_id)
     .maybeSingle();
   if (!lead) return NextResponse.json({ erro: "Lead não encontrado." }, { status: 404 });
-  if (lead.empresa !== EMPRESA_DO_SITE) {
+  // Transferir pode ser de novo (para outro vendedor ou outra loja) enquanto
+  // ninguém atendeu; "atendido" daqui só vale para lead que ainda é da MF.
+  if (lead.empresa !== EMPRESA_DO_SITE && corpo.acao !== "transferir") {
     return NextResponse.json({ erro: "Este lead já foi transferido para outra loja." }, { status: 409 });
   }
 
@@ -302,13 +304,23 @@ export async function POST(request: Request) {
     const { error: erroDist } = await sb.rpc("distribuir_lead_novo", { p_lead_id: lead.id });
     if (erroDist) console.error("[site] distribuir na loja de destino:", erroDist.message);
 
+    // Todos os contatos do site com este lead (o chat e o formulário do mesmo
+    // cliente): transferir por um deixava o outro "sem dono" na tela.
+    const { data: irmaos } = await sb.from("site_envios").select("id").eq("lead_id", lead.id);
+    const idsEnvios = [...new Set([envio.id, ...(irmaos ?? []).map((x) => x.id as string)])];
     await sb
       .from("site_envios")
       .update({ transferido_para: destino, transferido_em: new Date().toISOString(), transferido_por: auth.userId })
-      .eq("id", envio.id);
+      .in("id", idsEnvios);
 
     // Quem estava no chat do site fica sabendo para onde foi.
-    const { data: conversa } = await sb.from("site_conversas").select("id").eq("envio_id", envio.id).maybeSingle();
+    const { data: conversa } = await sb
+      .from("site_conversas")
+      .select("id")
+      .in("envio_id", idsEnvios)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (conversa) {
       await sb.from("site_mensagens").insert({
         conversa_id: conversa.id,

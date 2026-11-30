@@ -75,6 +75,32 @@ function situacao(e: Envio): { texto: string; classe: string } {
     : { texto: "Esperando resposta", classe: "aura-selo-atencao" };
 }
 
+/**
+ * "Atendido · vai para o pipeline": só o lead que ainda é da MF. Lead que já
+ * foi para outra loja é atendido lá.
+ */
+function podeMarcarAtendido(e: Envio): boolean {
+  return !e.transferido_para && !!e.lead && e.lead.status !== "respondido" && e.lead.empresa === EMPRESA_DO_SITE;
+}
+
+/**
+ * Transferir: enquanto o lead não foi atendido, inclusive depois de já ter
+ * sido transferido (para outro vendedor ou outra loja). O mesmo cliente pode
+ * ter dois contatos aqui (o chat e o formulário) com UM lead só: transferir
+ * por um esconde os botões do outro se a regra olhar só o contato.
+ */
+function podeTransferirLead(e: Envio): boolean {
+  return !!e.lead && e.lead.status !== "respondido";
+}
+
+/** "LF Lareiras · com Deise Ribas", quando o lead já saiu da MF ou foi transferido. */
+function ondeOLeadEsta(e: Envio): string | null {
+  if (!e.lead) return null;
+  const loja = e.transferido_para ?? (e.lead.empresa !== EMPRESA_DO_SITE ? e.lead.empresa : null);
+  if (!loja) return null;
+  return e.lead.dono ? `${loja} · com ${e.lead.dono}` : loja;
+}
+
 /** Precisa de alguém: lead ainda sem atendimento, ou cliente escreveu no chat e ninguém leu. */
 function esperando(e: Envio) {
   return (!e.transferido_para && e.lead?.status !== "respondido") || (e.conversa?.status === "aberta" && e.conversa.nao_lidas > 0);
@@ -361,27 +387,27 @@ export function AtendimentoSite() {
                   <MessageCircle size={15} /> Chamar no WhatsApp
                 </a>
               )}
-              {!aberto.transferido_para && aberto.lead?.status !== "respondido" && (
-                <>
-                  <button
-                    type="button"
-                    disabled={ocupado}
-                    onClick={() => void marcarAtendido(aberto)}
-                    className={classeBotao("secundario")}
-                  >
-                    <CheckCircle2 size={15} /> Atendido · vai para o pipeline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTransferindo(aberto);
-                      setAberto(null);
-                    }}
-                    className={classeBotao("secundario")}
-                  >
-                    <ArrowRightLeft size={15} /> Transferir para vendedor
-                  </button>
-                </>
+              {podeMarcarAtendido(aberto) && (
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void marcarAtendido(aberto)}
+                  className={classeBotao("secundario")}
+                >
+                  <CheckCircle2 size={15} /> Atendido · vai para o pipeline
+                </button>
+              )}
+              {podeTransferirLead(aberto) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransferindo(aberto);
+                    setAberto(null);
+                  }}
+                  className={classeBotao("secundario")}
+                >
+                  <ArrowRightLeft size={15} /> {aberto.transferido_para ? "Transferir de novo" : "Transferir para vendedor"}
+                </button>
               )}
             </div>
           </div>
@@ -410,7 +436,9 @@ export function AtendimentoSite() {
       {conversando?.conversa && (
         <ConversaSite
           conversaId={conversando.conversa.id}
-          podeAgir={!conversando.transferido_para && conversando.lead?.status !== "respondido" && conversando.lead?.empresa === EMPRESA_DO_SITE}
+          podeAgir={podeMarcarAtendido(conversando)}
+          podeTransferir={podeTransferirLead(conversando)}
+          ondeEsta={ondeOLeadEsta(conversando)}
           ocupado={ocupado}
           onFechar={() => {
             setConversando(null);

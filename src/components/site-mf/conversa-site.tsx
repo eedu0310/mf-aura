@@ -82,6 +82,8 @@ function hora(iso: string) {
 export function ConversaSite({
   conversaId,
   podeAgir,
+  podeTransferir,
+  ondeEsta,
   ocupado,
   onFechar,
   onAtendido,
@@ -89,7 +91,16 @@ export function ConversaSite({
   onEditar,
 }: {
   conversaId: string;
+  /** "Atendido · vai para o pipeline": só lead ainda da MF e sem transferência. */
   podeAgir: boolean;
+  /**
+   * "Transferir": enquanto o lead não foi atendido — mesmo já transferido uma
+   * vez (30/11/2026: "fui transferir mas não aparece o botão"; o lead tinha
+   * ido para a LF pelo formulário e a conversa do chat ficou sem botão).
+   */
+  podeTransferir: boolean;
+  /** Para onde o lead foi, quando já saiu daqui ("LF Lareiras · com Deise"). */
+  ondeEsta?: string | null;
   ocupado: boolean;
   onFechar: () => void;
   onAtendido: () => void;
@@ -260,6 +271,7 @@ export function ConversaSite({
               )}
               {conversa?.atendente ? <span className="text-aura-graphite-soft"> · atendendo: {conversa.atendente}</span> : null}
             </p>
+            {ondeEsta && <p className="mt-0.5 text-xs font-medium text-aura-petrol-600">Transferido para {ondeEsta}</p>}
           </div>
           <button type="button" onClick={onFechar} aria-label="Fechar conversa" className="rounded-lg p-2 text-aura-graphite-soft hover:bg-aura-sunken hover:text-aura-graphite">
             <X size={18} />
@@ -278,23 +290,23 @@ export function ConversaSite({
             </a>
           )}
           {podeAgir && (
-            <>
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={onAtendido}
-                className="aura-btn aura-btn-secundario aura-btn-sm"
-              >
-                <CheckCircle2 size={14} /> Atendido · vai para o pipeline
-              </button>
-              <button
-                type="button"
-                onClick={onTransferir}
-                className="aura-btn aura-btn-secundario aura-btn-sm"
-              >
-                <ArrowRightLeft size={14} /> Transferir
-              </button>
-            </>
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={onAtendido}
+              className="aura-btn aura-btn-secundario aura-btn-sm"
+            >
+              <CheckCircle2 size={14} /> Atendido · vai para o pipeline
+            </button>
+          )}
+          {podeTransferir && (
+            <button
+              type="button"
+              onClick={onTransferir}
+              className="aura-btn aura-btn-secundario aura-btn-sm"
+            >
+              <ArrowRightLeft size={14} /> {ondeEsta ? "Transferir de novo" : "Transferir"}
+            </button>
           )}
           <button
             type="button"
