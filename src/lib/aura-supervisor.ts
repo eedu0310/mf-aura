@@ -7,6 +7,7 @@ import { diaEmSaoPaulo, inicioDoDiaEmSaoPaulo } from "@/lib/fuso";
 import { buscarUltimaAtividade, diasParadoDaLinha, DIAS_PARA_PARADO } from "@/lib/oportunidade-parada";
 import { diasSemContato, esfriando, followupVencido } from "@/lib/relacionamento-atencao";
 import { negocioEmAberto } from "@/lib/kpis";
+import { notaDaSupervisao } from "@/lib/nota-supervisao";
 
 /** Quantos contatos de cada tipo viram recomendação, para sobrar vaga aos negócios parados. */
 const MAX_FOLLOWUP_VENCIDO = 6;
@@ -211,7 +212,14 @@ async function analisarVendedor(supabase: SupabaseClient, vendedor: Vendedor) {
     recomendacoes.push({ titulo: "Aumentar o ritmo de execução", descricao: "Reserve blocos de prospecção e follow-up e registre cada interação no CRM.", prioridade: "alta" });
   }
 
-  const score = Math.max(0, Math.min(100, 100 - riscos.reduce((total, risco) => total + (risco.prioridade === "urgente" ? 25 : risco.prioridade === "alta" ? 15 : 8), 0)));
+  // Desconto por tipo de problema, proporcional e com teto (src/lib/nota-supervisao.ts).
+  // Antes era 15 pontos por item e a nota dava 0 para todos (30/11/2026).
+  const score = notaDaSupervisao({
+    followupsVencidos: vencidos.length,
+    contatosEsfriando: frios.length,
+    negociosParados: opps.filter((o) => o.dias_parado >= DIAS_PARA_PARADO).length,
+    atividadesNaSemana: acts.length,
+  });
   const resumo = await resumoComIA(vendedor.nome, riscos.slice(0, 8), acts.length, opps.length);
 
   const { data: supervisao, error: erroSupervisao } = await supabase
