@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   EVENTO_APARENCIA,
+  EVENTO_PALETA_PESSOAL,
   aplicarAparencia,
+  definirUsuarioDaAparencia,
   normalizarAparencia,
   paletaDoDia,
+  paletaFinal,
+  type ConfigAparencia,
   type IdFundo,
   type IdPaleta,
 } from "@/lib/aparencia";
@@ -29,10 +33,14 @@ if (typeof window !== "undefined") instalarRedeResiliente();
  *
  * As páginas que o cliente abre (formulário, landing, avaliação) ficam com o
  * visual original da marca, como já acontece com o tema escuro.
+ *
+ * Se a pessoa escolheu uma paleta só para ela (Configurações), essa vence a
+ * da empresa — ver paletaFinal em src/lib/aparencia.ts.
  */
 export function AparenciaDoSistema() {
   const caminho = usePathname();
   const publica = ROTAS_SEMPRE_CLARAS.test(caminho ?? "") || ROTAS_SEM_PALETA.test(caminho ?? "");
+  const configRef = useRef<ConfigAparencia | null>(null);
 
   useEffect(() => {
     if (publica) {
@@ -44,6 +52,8 @@ export function AparenciaDoSistema() {
     (async () => {
       const sb = getSupabaseBrowserClient();
       if (!sb) return;
+      const { data: sessao } = await sb.auth.getSession();
+      definirUsuarioDaAparencia(sessao.session?.user.id ?? null);
       const { data, error } = await sb
         .from("aparencia_config")
         .select("paleta, fundo_pipeline, agenda")
@@ -52,7 +62,8 @@ export function AparenciaDoSistema() {
       // Sem login ou sem a tabela: fica com o que estava guardado.
       if (!vivo || error || !data) return;
       const config = normalizarAparencia(data);
-      aplicarAparencia(paletaDoDia(config).paleta, config.fundoPipeline);
+      configRef.current = config;
+      aplicarAparencia(paletaFinal(paletaDoDia(config).paleta), config.fundoPipeline);
     })();
     return () => {
       vivo = false;
@@ -64,8 +75,20 @@ export function AparenciaDoSistema() {
       const d = (e as CustomEvent<{ paleta: IdPaleta; fundo: IdFundo; guardar?: boolean }>).detail;
       if (d) aplicarAparencia(d.paleta, d.fundo, d.guardar ?? false);
     }
+    // A pessoa trocou a paleta dela em Configurações: aplica na hora.
+    function aoMudarPessoal() {
+      const c = configRef.current;
+      const html = document.documentElement;
+      const daEmpresa = c ? paletaDoDia(c).paleta : "aura";
+      const fundo = c ? c.fundoPipeline : ((html.dataset.fundoPipeline as IdFundo | undefined) ?? "liso");
+      aplicarAparencia(paletaFinal(daEmpresa), fundo);
+    }
     window.addEventListener(EVENTO_APARENCIA, aoMudar);
-    return () => window.removeEventListener(EVENTO_APARENCIA, aoMudar);
+    window.addEventListener(EVENTO_PALETA_PESSOAL, aoMudarPessoal);
+    return () => {
+      window.removeEventListener(EVENTO_APARENCIA, aoMudar);
+      window.removeEventListener(EVENTO_PALETA_PESSOAL, aoMudarPessoal);
+    };
   }, []);
 
   return null;

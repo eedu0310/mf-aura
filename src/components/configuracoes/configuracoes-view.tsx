@@ -9,6 +9,7 @@ import { EMPRESAS } from "@/lib/companies";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { FotoDePerfil } from "./foto-de-perfil";
 import { SeletorTema } from "@/components/tema";
+import { PaletaPessoal } from "./paleta-pessoal";
 import { CardHeader, PageContainer, PageHeader, classeBotao } from "@/components/ui";
 
 export function ConfiguracoesView() {
@@ -233,10 +234,12 @@ export function ConfiguracoesView() {
         <CardHeader
           titulo="Aparência"
           icone={Palette}
-          descricao="Claro, escuro ou automático (segue o tema do aparelho). Fica salvo neste aparelho."
+          descricao="Claro, escuro ou automático, e a cor do sistema só para você. Fica salvo neste aparelho."
           className="mb-3"
         />
         <SeletorTema />
+        <p className="mb-2 mt-5 text-sm font-medium text-aura-graphite">Cor do sistema</p>
+        <PaletaPessoal />
       </div>
 
       {/* Notificações */}

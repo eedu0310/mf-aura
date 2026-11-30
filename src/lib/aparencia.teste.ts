@@ -12,6 +12,10 @@ import {
   hojeMMDD,
   normalizarAparencia,
   paletaDoDia,
+  paletaFinal,
+  guardarPaletaPessoal,
+  lerPaletaPessoal,
+  definirUsuarioDaAparencia,
   type ConfigAparencia,
 } from "./aparencia";
 import fs from "node:fs";
@@ -103,6 +107,28 @@ const semCss = PALETAS.filter((p) => p.id !== "aura").filter(
   (p) => !css.includes(`html[data-paleta="${p.id}"]`) || !css.includes(`html.dark[data-paleta="${p.id}"]`),
 );
 igual(semCss.map((p) => p.id), [], "toda paleta tem cor no CSS");
+
+// ---- paleta pessoal (Configurações do vendedor)
+{
+  const guardado: Record<string, string> = {};
+  (globalThis as unknown as { localStorage: unknown }).localStorage = {
+    getItem: (k: string) => guardado[k] ?? null,
+    setItem: (k: string, v: string) => { guardado[k] = v; },
+  };
+  definirUsuarioDaAparencia("ana");
+  igual(paletaFinal("natal"), "natal", "sem escolha pessoal, vale a da empresa");
+  guardarPaletaPessoal("ana", "outubrorosa");
+  igual(paletaFinal("natal"), "outubrorosa", "a escolha pessoal vence a da empresa");
+  definirUsuarioDaAparencia("bruno");
+  igual(paletaFinal("natal"), "natal", "outro vendedor no mesmo computador não herda a cor da Ana");
+  igual(lerPaletaPessoal("ana"), "outubrorosa", "a da Ana continua guardada");
+  guardarPaletaPessoal("ana", null);
+  igual(lerPaletaPessoal("ana"), null, "voltar para 'Da empresa' tira a escolha");
+  guardado["aura-paleta-pessoal"] = JSON.stringify({ bruno: "<script>" });
+  igual(paletaFinal("aura"), "aura", "valor estranho guardado é ignorado");
+  definirUsuarioDaAparencia(null);
+  igual(paletaFinal("vinho"), "vinho", "sem usuário, a da empresa");
+}
 
 console.log(`  ${total - falhas}/${total} conferências ok`);
 if (falhas) process.exit(1);

@@ -13,12 +13,14 @@ import {
   aplicarAparencia,
   normalizarAparencia,
   paletaDoDia,
+  paletaFinal,
   type ConfigAparencia,
   type IdFundo,
   type IdPaleta,
   type ItemAgenda,
   type Paleta,
 } from "@/lib/aparencia";
+import { AmostraPaleta } from "@/components/amostra-paleta";
 
 /** "MM-DD" -> "DD/MM" e de volta (null se não for uma data válida). */
 const paraTela = (mmdd: string) => `${mmdd.slice(3, 5)}/${mmdd.slice(0, 2)}`;
@@ -39,26 +41,6 @@ function comSugestoes(agenda: ItemAgenda[]): ItemAgenda[] {
 
 function previsualizar(paleta: IdPaleta, fundo: IdFundo) {
   window.dispatchEvent(new CustomEvent(EVENTO_APARENCIA, { detail: { paleta, fundo, guardar: false } }));
-}
-
-function AmostraPaleta({ p }: { p: Paleta }) {
-  return (
-    <div className="flex h-16 overflow-hidden rounded-lg border border-aura-mist">
-      {[p.claro, p.escuro].map((a, i) => (
-        <div key={i} className="flex flex-1" style={{ background: a.fundo }}>
-          <div className="flex w-[38%] flex-col gap-1 p-1.5" style={{ background: a.menu }}>
-            <span className="h-1.5 w-3/4 rounded-full" style={{ background: a.menuTexto, opacity: 0.5 }} />
-            <span className="h-2.5 w-full rounded" style={{ background: a.acento }} />
-            <span className="h-1.5 w-2/3 rounded-full" style={{ background: a.menuTexto, opacity: 0.35 }} />
-          </div>
-          <div className="flex flex-1 flex-col justify-end gap-1 p-1.5">
-            <span className="h-1.5 w-1/2 rounded-full" style={{ background: a.menuTexto, opacity: 0.18 }} />
-            <span className="h-3 w-3/5 rounded" style={{ background: a.acento }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 const DESENHO: Record<IdFundo, string> = {
@@ -114,7 +96,7 @@ export function AparenciaTab() {
     // Saiu da tela sem salvar: volta para a aparência que vale para todos.
     return () => {
       const s = salvoRef.current;
-      if (s) previsualizar(paletaDoDia(s).paleta, s.fundoPipeline);
+      if (s) previsualizar(paletaFinal(paletaDoDia(s).paleta), s.fundoPipeline);
     };
   }, [carregar]);
 
@@ -204,7 +186,7 @@ export function AparenciaTab() {
     }
     setSalvo(rascunho);
     salvoRef.current = rascunho;
-    aplicarAparencia(paletaDoDia(rascunho).paleta, rascunho.fundoPipeline);
+    aplicarAparencia(paletaFinal(paletaDoDia(rascunho).paleta), rascunho.fundoPipeline);
     setOk(true);
   }
 
@@ -212,7 +194,7 @@ export function AparenciaTab() {
     if (!salvo) return;
     setRascunho(salvo);
     setDatasTexto(Object.fromEntries(salvo.agenda.map((a) => [a.id, { inicio: paraTela(a.inicio), fim: paraTela(a.fim) }])));
-    previsualizar(paletaDoDia(salvo).paleta, salvo.fundoPipeline);
+    previsualizar(paletaFinal(paletaDoDia(salvo).paleta), salvo.fundoPipeline);
     setOk(false);
   }
 

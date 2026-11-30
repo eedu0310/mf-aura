@@ -408,6 +408,56 @@ export const CHAVE_APARENCIA = "aura-aparencia";
 /** Evento que a tela do gestor dispara para pré-visualizar ou aplicar. */
 export const EVENTO_APARENCIA = "aura:aparencia";
 
+/*
+ * Paleta pessoal (30/11/2026): cada pessoa pode trocar a cor só para si em
+ * Configurações. Fica no aparelho, como o claro/escuro, mas separada por
+ * usuário — no computador da loja cada vendedor vê a dele. Sem escolha, vale
+ * a da empresa (com as datas comemorativas).
+ */
+export const CHAVE_PALETA_PESSOAL = "aura-paleta-pessoal";
+/** Evento disparado quando a pessoa troca a paleta dela. */
+export const EVENTO_PALETA_PESSOAL = "aura:paleta-pessoal";
+
+let usuarioDaAparencia: string | null = null;
+/** Quem está usando o sistema (o aplicador avisa ao ler a sessão). */
+export function definirUsuarioDaAparencia(id: string | null) {
+  usuarioDaAparencia = id;
+}
+
+function lerMapaPessoal(): Record<string, unknown> {
+  try {
+    const m = JSON.parse(localStorage.getItem(CHAVE_PALETA_PESSOAL) || "{}");
+    return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A paleta que a pessoa escolheu para si (null = a da empresa). */
+export function lerPaletaPessoal(usuario: string | null = usuarioDaAparencia): IdPaleta | null {
+  if (!usuario || typeof localStorage === "undefined") return null;
+  const p = lerMapaPessoal()[usuario];
+  return ehPaleta(p) ? p : null;
+}
+
+/** Guarda (ou tira, com null) a paleta pessoal e avisa o aplicador. */
+export function guardarPaletaPessoal(usuario: string, paleta: IdPaleta | null) {
+  try {
+    const m = lerMapaPessoal();
+    if (paleta) m[usuario] = paleta;
+    else delete m[usuario];
+    localStorage.setItem(CHAVE_PALETA_PESSOAL, JSON.stringify(m));
+  } catch {
+    /* sem localStorage: não lembra */
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_PALETA_PESSOAL));
+}
+
+/** A paleta da empresa, trocada pela pessoal se a pessoa escolheu uma. */
+export function paletaFinal(daEmpresa: IdPaleta): IdPaleta {
+  return lerPaletaPessoal() ?? daEmpresa;
+}
+
 /** Põe a paleta e o fundo no <html> (e guarda para a próxima abertura). */
 export function aplicarAparencia(paleta: IdPaleta, fundo: IdFundo, guardar = true) {
   if (typeof document === "undefined") return;
