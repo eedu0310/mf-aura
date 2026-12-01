@@ -15,7 +15,7 @@ function igual(a: unknown, b: unknown, o_que: string) {
 const lf = { igUserId: "1029", usuario: "lflareiras" };
 const sole = { igUserId: "1052", usuario: "soleferroefogo" };
 const mf = { igUserId: "1083", usuario: "mfinternational" };
-const qual = (r: ReturnType<typeof escolherContaDaLoja>) => ("conta" in r ? r.conta.usuario : `erro: ${r.erro.slice(0, 30)}`);
+const qual = (r: ReturnType<typeof escolherContaDaLoja>): string => ("conta" in r ? r.conta.usuario ?? "" : `erro: ${r.erro.slice(0, 30)}`);
 
 console.log("escolher conta do Instagram:");
 igual(qual(escolherContaDaLoja([lf, sole], "Sole Aquecimento", new Set(["1029"]))), "soleferroefogo", "01/12/2026: LF já conectada volta junto — fica a da Sole");
