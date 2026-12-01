@@ -240,6 +240,7 @@ function Quadro({
               estado={mesa?.estado ?? null}
               destacado={Boolean(mesa && sentado && (foco === mesa.id || abertoId === mesa.id))}
               atraso={mesa ? atrasoDe(mesa.id) : 0}
+              ativo={Boolean(mesa && sentado && motor.ativoNaMesa(mesa.id))}
             />
           );
         })}

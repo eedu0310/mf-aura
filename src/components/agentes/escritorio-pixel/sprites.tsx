@@ -710,12 +710,15 @@ export function Estacao({
   estado,
   destacado,
   atraso,
+  ativo = false,
 }: {
   lugar: Lugar;
   ap: Aparencia | null;
   estado: EstadoMesa | null;
   destacado: boolean;
   atraso: number;
+  /** Sentado e fazendo algo (mesmo sem rodada): digita e a tela fica acesa, mais fraca. */
+  ativo?: boolean;
 }) {
   const { ox, oy, cx, topo } = geometriaDaEstacao(lugar);
   const r = sorteio(lugar.x * 13 + lugar.y * 7);
@@ -723,7 +726,8 @@ export function Estacao({
   const parado = !estado || estado === "desligado" || estado === "aguardando_ativacao";
   const trabalhando = estado === "trabalhando";
   const led = !ap || parado ? null : estado === "com_erro" ? "#ef5a50" : trabalhando ? "#43c463" : "#7fb4ff";
-  const brilho = trabalhando ? "#8fe3ff" : estado === "com_erro" ? "#ff6b5e" : null;
+  const digitando = trabalhando || (ativo && !parado && estado !== "com_erro");
+  const brilho = trabalhando ? "#8fe3ff" : estado === "com_erro" ? "#ff6b5e" : digitando ? "#bfe6ff" : null;
   const chefe = lugar.chefe;
 
   return (
@@ -784,13 +788,13 @@ export function Estacao({
       <Px x={cx - 6} y={oy + 37} w={12} h={3} k="teclado" />
       <Px x={cx - 5} y={oy + 38} w={10} h={1} k="tecladoEsc" />
       {ap && !parado && (
-        <g className={trabalhando ? "pxe-digita" : undefined} style={{ animationDelay: `${atraso / 3}s` }}>
+        <g className={digitando ? "pxe-digita" : undefined} style={{ animationDelay: `${atraso / 3}s` }}>
           <Px x={cx - 6} y={oy + 36} w={3} h={2} f={ap.pele} />
           <Px x={cx + 3} y={oy + 36} w={3} h={2} f={ap.pele} />
         </g>
       )}
       {/* Monitor (de costas para nós) com o brilho da tela. */}
-      {brilho && <rect x={ox + 24} y={oy + 18} width={20} height={17} rx={3} fill={brilho} opacity={0.3} />}
+      {brilho && <rect x={ox + 24} y={oy + 18} width={20} height={17} rx={3} fill={brilho} opacity={trabalhando || !digitando ? 0.3 : 0.16} />}
       <Px x={ox + 27} y={oy + 21} w={14} h={11} k="monitor" />
       <Px x={ox + 27} y={oy + 21} w={14} h={1} k="metalEsc" />
       <Px x={ox + 33} y={oy + 32} w={2} h={3} k="metalEsc" />

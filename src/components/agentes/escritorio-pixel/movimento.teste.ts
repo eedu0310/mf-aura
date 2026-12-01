@@ -6,6 +6,8 @@
  */
 import { lugaresPorAgente, montarPlanta, type AgenteNaPlanta } from "./planta";
 import {
+  rotinaDoAgente,
+  CICLO_DA_ROTINA_MS,
   caminho,
   escolherLazer,
   ladrilhoDaMesa,
@@ -133,6 +135,27 @@ for (const [nome, equipe] of [
   // Pouca gente: todo mundo cabe na Copa e no Descanso.
   const poucos = escolherLazer(ids.slice(0, 5), pontos, new Map(), agora);
   conferir("com pouca gente, ficam na Copa e no Descanso", [...poucos.values()].every((v) => v.ponto.descanso), true);
+}
+
+// ---- rotina de quem está sem tarefa (01/12/2026: "muito parados")
+{
+  const ids = Array.from({ length: 30 }, (_, i) => `agente-${i}`);
+  const conta = { mesa: 0, descanso: 0, passeio: 0 };
+  let trocas = 0;
+  const t0 = Date.parse("2026-12-01T13:00:00Z");
+  for (let k = 0; k < 40; k++) {
+    for (const id of ids) {
+      const r = rotinaDoAgente(id, t0 + k * CICLO_DA_ROTINA_MS);
+      conta[r] += 1;
+      if (k > 0 && r !== rotinaDoAgente(id, t0 + (k - 1) * CICLO_DA_ROTINA_MS)) trocas += 1;
+    }
+  }
+  const total = ids.length * 40;
+  conferir("a maioria fica na mesa (entre 50% e 70%)", conta.mesa / total > 0.5 && conta.mesa / total < 0.7, true);
+  conferir("uns descansam (entre 10% e 30%)", conta.descanso / total > 0.1 && conta.descanso / total < 0.3, true);
+  conferir("uns passeiam (entre 10% e 30%)", conta.passeio / total > 0.1 && conta.passeio / total < 0.3, true);
+  conferir("há movimento: muitos trocam de atividade a cada ciclo", trocas / (ids.length * 39) > 0.3, true);
+  conferir("o sorteio é estável (mesma resposta duas vezes)", rotinaDoAgente("x", t0) === rotinaDoAgente("x", t0), true);
 }
 
 if (falhas.length) {

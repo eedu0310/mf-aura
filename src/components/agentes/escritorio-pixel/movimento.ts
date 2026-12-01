@@ -342,6 +342,31 @@ export function maiorRegiao(m: Malha): Uint8Array {
 /** De quanto em quanto tempo quem está sem tarefa troca de lugar (cada um com seu atraso). */
 export const TROCA_DE_LUGAR_MS = 4 * 60_000;
 
+/*
+ * ROTINA DE QUEM ESTÁ SEM TAREFA (01/12/2026: "achando muito parados; quero
+ * a maioria sentada fazendo algo, alguns caminhando, outros em repouso —
+ * parece que não está acontecendo nada").
+ *
+ * Antes, todo agente sem rodada em andamento ia para a copa ou o sofá e
+ * ficava lá quatro minutos: o escritório parecia vazio e parado. Agora, a
+ * cada ciclo (pouco mais de um minuto, cada agente num momento diferente),
+ * cada um sorteia o que fazer — o sorteio é estável (mesmo resultado em
+ * qualquer tela aberta ao mesmo tempo):
+ *   - 6 em 10: na MESA, digitando (a estação mostra mãos e tela ativas);
+ *   - 2 em 10: DESCANSO, na copa ou na sala de descanso;
+ *   - 2 em 10: PASSEIO, de pé pelo escritório (bebedouro, arquivo, estante,
+ *     plantas, servidores) — é o vai e vem que mostra o prédio funcionando.
+ * Como cada um troca numa hora diferente, sempre tem alguém se levantando,
+ * andando ou voltando para a mesa.
+ */
+export const CICLO_DA_ROTINA_MS = 75_000;
+export type Rotina = "mesa" | "descanso" | "passeio";
+
+export function rotinaDoAgente(id: string, agora: number, ciclo = CICLO_DA_ROTINA_MS): Rotina {
+  const v = hashTexto(`rotina:${id}:${rodadaDeLugar(id, agora, ciclo)}`) % 100;
+  return v < 60 ? "mesa" : v < 80 ? "descanso" : "passeio";
+}
+
 /** A "rodada" de lugar do agente: muda a cada TROCA_DE_LUGAR_MS, cada um num momento diferente. */
 export function rodadaDeLugar(id: string, agora: number, periodo = TROCA_DE_LUGAR_MS): number {
   return Math.floor((agora + (hashTexto(`atraso:${id}`) % periodo)) / periodo);

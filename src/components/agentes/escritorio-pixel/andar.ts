@@ -30,6 +30,8 @@ import {
   centro,
   crachaAcimaDosPes,
   escolherLazer,
+  rotinaDoAgente,
+  CICLO_DA_ROTINA_MS,
   ladrilhoDaMesa,
   ladrilhoDe,
   ladrilhosDeVisita,
@@ -228,10 +230,19 @@ export class Movimento {
       if (!this.primeiraDecisao && a.fila.length && this.irDarRecado(a, a.fila.shift()!, agora)) continue;
       livres.push(a);
     }
+    // Sem tarefa: a rotina diz se fica na mesa, descansa ou passeia (movimento.ts).
     const semTarefa = livres.filter((a) => !this.precisaDaMesa(a, agora)).map((a) => a.id);
+    const descanso = semTarefa.filter((id) => rotinaDoAgente(id, agora) === "descanso");
+    const passeio = semTarefa.filter((id) => rotinaDoAgente(id, agora) === "passeio");
     const atuais = new Map<string, { chave: string; rodada: number }>();
     for (const a of livres) if (a.destino?.tipo === "lazer") atuais.set(a.id, { chave: a.destino.ponto.chave, rodada: a.destino.rodada });
-    const escolha = escolherLazer(semTarefa, this.pontos, atuais, agora);
+    const escolha = escolherLazer(descanso, this.pontos, atuais, agora, CICLO_DA_ROTINA_MS);
+    // Quem passeia vai aos lugares fora da copa e do descanso (os que sobraram).
+    const tomados = new Set([...escolha.values()].map((e) => e.ponto.chave));
+    const pelaCasa = this.pontos.filter((p) => !p.descanso && !tomados.has(p.chave));
+    for (const [id, e] of escolherLazer(passeio, pelaCasa.length ? pelaCasa : this.pontos.filter((p) => !tomados.has(p.chave)), atuais, agora, CICLO_DA_ROTINA_MS)) {
+      escolha.set(id, e);
+    }
     for (const a of livres) {
       const e = escolha.get(a.id);
       const quer: Destino = e ? { tipo: "lazer", ponto: e.ponto, rodada: e.rodada } : { tipo: "mesa" };
@@ -466,6 +477,12 @@ export class Movimento {
   }
 
   /* --------------------------------------------------------- leitura */
+
+  /** Na mesa e ativo (digitando), mesmo sem rodada em andamento. */
+  ativoNaMesa(id: string): boolean {
+    const a = this.atores.get(id);
+    return !!a && a.pose === "mesa" && a.estado !== "desligado" && a.estado !== "aguardando_ativacao";
+  }
 
   /** Sentado na própria mesa (a estação desenha a pessoa). */
   naMesa(id: string): boolean {
