@@ -285,6 +285,12 @@ export interface ItemAgenda {
   inicio: string;
   fim: string;
   ativo: boolean;
+  /**
+   * "AAAA-MM-DD": a data está pausada até este dia (só nesta vez). O gestor
+   * escolheu e salvou outra cor no meio da data comemorativa — a escolha dele
+   * vale até a data acabar, e no ano seguinte a data volta sozinha.
+   */
+  pausadaAte?: string;
 }
 
 /** Sugestões que a tela oferece; ficam desligadas até o gestor ligar. */
@@ -349,6 +355,7 @@ export function normalizarAparencia(bruto: unknown): ConfigAparencia {
             inicio: a.inicio,
             fim: a.fim,
             ativo: a.ativo === true,
+            ...(typeof a.pausadaAte === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.pausadaAte) ? { pausadaAte: a.pausadaAte } : {}),
           };
         })
         .filter((x): x is ItemAgenda => x !== null)
@@ -365,6 +372,34 @@ export function normalizarAparencia(bruto: unknown): ConfigAparencia {
 /** "MM-DD" de hoje em São Paulo. */
 export function hojeMMDD(agora: Date = new Date()): string {
   return agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(5);
+}
+
+/** "AAAA-MM-DD" de hoje em São Paulo. */
+export function hojeISO(agora: Date = new Date()): string {
+  return agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
+/**
+ * "AAAA-MM-DD" do último dia da janela que está valendo em `hoje` (a janela
+ * que vira o ano, de 20/12 a 06/01, termina no ano seguinte se hoje é dezembro).
+ */
+export function fimDaJanelaAtual(a: Pick<ItemAgenda, "inicio" | "fim">, hoje: string): string {
+  const ano = Number(hoje.slice(0, 4));
+  const vira = a.inicio > a.fim && hoje.slice(5) >= a.inicio;
+  return `${vira ? ano + 1 : ano}-${a.fim}`;
+}
+
+/**
+ * Salvou outra paleta enquanto uma data comemorativa está valendo: pausa a
+ * data até ela acabar, para a escolha do gestor aparecer já (01/12/2026: o
+ * gestor salvou o Azul-marinho e todo mundo continuou vendo o Natal).
+ */
+export function pausarDataQueEncobre(antes: ConfigAparencia, depois: ConfigAparencia, hoje: string = hojeISO()): ConfigAparencia {
+  if (antes.paleta === depois.paleta) return depois;
+  const { data } = paletaDoDia(depois, hoje.slice(5), hoje);
+  if (!data || data.paleta === depois.paleta) return depois;
+  const ate = fimDaJanelaAtual(data, hoje);
+  return { ...depois, agenda: depois.agenda.map((a) => (a.id === data.id ? { ...a, pausadaAte: ate } : a)) };
 }
 
 /** Se "MM-DD" cai na janela; janela que vira o ano (12-20 a 01-06) funciona. */
@@ -394,10 +429,15 @@ export function duracaoDaJanela(inicio: string, fim: string): number {
  * Amarelo, a Black Friday dentro do Novembro Azul. Empate: a que está mais
  * acima na lista.
  */
-export function paletaDoDia(c: ConfigAparencia, dia: string = hojeMMDD()): { paleta: IdPaleta; data: ItemAgenda | null } {
+export function paletaDoDia(
+  c: ConfigAparencia,
+  dia: string = hojeMMDD(),
+  hoje: string = hojeISO(),
+): { paleta: IdPaleta; data: ItemAgenda | null } {
   let data: ItemAgenda | null = null;
   for (const a of c.agenda) {
     if (!a.ativo || !dentroDaJanela(dia, a.inicio, a.fim)) continue;
+    if (a.pausadaAte && a.pausadaAte >= hoje) continue;
     if (!data || duracaoDaJanela(a.inicio, a.fim) < duracaoDaJanela(data.inicio, data.fim)) data = a;
   }
   return { paleta: data ? data.paleta : c.paleta, data };

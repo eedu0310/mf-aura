@@ -17,6 +17,8 @@ import {
   lerPaletaPessoal,
   definirUsuarioDaAparencia,
   type ConfigAparencia,
+  pausarDataQueEncobre,
+  fimDaJanelaAtual,
 } from "./aparencia";
 import fs from "node:fs";
 
@@ -49,6 +51,20 @@ igual(paletaDoDia(c, "12-15").paleta, "natal", "data ligada troca a paleta");
 igual(paletaDoDia(c, "11-25").paleta, "terracota", "data desligada não troca");
 igual(paletaDoDia(c, "03-10").paleta, "terracota", "fora das datas vale a escolhida");
 igual(paletaDoDia(c, "12-15").data?.nome, "Natal", "diz qual data está valendo");
+
+// 01/12/2026: o gestor salvou o Azul-marinho no meio do Natal e nada mudou.
+const escolheu = { ...c, paleta: "marinho" as const };
+const salvo = pausarDataQueEncobre(c, escolheu, "2026-12-01");
+igual(salvo.agenda.find((a) => a.id === "natal")?.pausadaAte, "2026-12-26", "salvar outra cor no Natal pausa o Natal até 26/12");
+igual(paletaDoDia(salvo, "12-01", "2026-12-01").paleta, "marinho", "a cor escolhida vale já");
+igual(paletaDoDia(salvo, "12-26", "2026-12-26").paleta, "marinho", "vale até o último dia da data");
+igual(paletaDoDia(salvo, "12-01", "2027-12-01").paleta, "natal", "no ano seguinte o Natal volta sozinho");
+igual(pausarDataQueEncobre(c, { ...c, fundoPipeline: "liso" }, "2026-12-01"), { ...c, fundoPipeline: "liso" }, "mudar só o fundo não pausa a data");
+igual(pausarDataQueEncobre(c, { ...c, paleta: "marinho" }, "2026-03-10").agenda, c.agenda, "fora de data comemorativa não pausa nada");
+igual(fimDaJanelaAtual({ inicio: "12-20", fim: "01-06" }, "2026-12-22"), "2027-01-06", "janela que vira o ano termina no ano seguinte");
+igual(fimDaJanelaAtual({ inicio: "12-20", fim: "01-06" }, "2027-01-03"), "2027-01-06", "janela que vira o ano, já em janeiro");
+igual(normalizarAparencia({ paleta: "aura", agenda: [{ id: "n", nome: "N", paleta: "natal", inicio: "12-01", fim: "12-26", ativo: true, pausadaAte: "2026-12-26" }] }).agenda[0].pausadaAte, "2026-12-26", "a pausa sobrevive ao ler do banco");
+igual(normalizarAparencia({ paleta: "aura", agenda: [{ id: "n", nome: "N", paleta: "natal", inicio: "12-01", fim: "12-26", ativo: true, pausadaAte: "<x>" }] }).agenda[0].pausadaAte, undefined, "pausa inválida é ignorada");
 
 const lido = normalizarAparencia({
   paleta: "inexistente",

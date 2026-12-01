@@ -13,6 +13,7 @@ import {
   aplicarAparencia,
   normalizarAparencia,
   paletaDoDia,
+  pausarDataQueEncobre,
   paletaFinal,
   type ConfigAparencia,
   type IdFundo,
@@ -151,6 +152,9 @@ export function AparenciaTab() {
   );
 
   const hoje = paletaDoDia(rascunho);
+  const hojeData = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const pausadas = rascunho.agenda.filter((a) => a.ativo && a.pausadaAte && a.pausadaAte >= hojeData);
+  const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   const nomeDaPaleta = (id: IdPaleta) => PALETAS.find((p) => p.id === id)?.nome ?? id;
   const mudou = JSON.stringify(salvo) !== JSON.stringify(rascunho);
 
@@ -161,6 +165,9 @@ export function AparenciaTab() {
     }
     setSalvando(true);
     setErro(null);
+    // Escolheu outra cor no meio de uma data comemorativa: a escolha vale já
+    // (a data fica pausada até acabar e volta no ano que vem).
+    const aSalvar = salvo ? pausarDataQueEncobre(salvo, rascunho) : rascunho;
     const sb = getSupabaseBrowserClient();
     const { data: u } = sb ? await sb.auth.getUser() : { data: { user: null } };
     const { data, error } = sb
@@ -168,9 +175,9 @@ export function AparenciaTab() {
           .from("aparencia_config")
           .upsert({
             id: true,
-            paleta: rascunho.paleta,
-            fundo_pipeline: rascunho.fundoPipeline,
-            agenda: rascunho.agenda,
+            paleta: aSalvar.paleta,
+            fundo_pipeline: aSalvar.fundoPipeline,
+            agenda: aSalvar.agenda,
             atualizado_em: new Date().toISOString(),
             atualizado_por: u.user?.id ?? null,
           })
@@ -184,9 +191,10 @@ export function AparenciaTab() {
       );
       return;
     }
-    setSalvo(rascunho);
-    salvoRef.current = rascunho;
-    aplicarAparencia(paletaFinal(paletaDoDia(rascunho).paleta), rascunho.fundoPipeline);
+    setSalvo(aSalvar);
+    salvoRef.current = aSalvar;
+    setRascunho(aSalvar);
+    aplicarAparencia(paletaFinal(paletaDoDia(aSalvar).paleta), aSalvar.fundoPipeline);
     setOk(true);
   }
 
@@ -217,6 +225,23 @@ export function AparenciaTab() {
             Hoje vale: <span className="text-aura-petrol-600">{nomeDaPaleta(hoje.paleta)}</span>
             {hoje.data && <span className="text-aura-graphite-soft"> (por causa de {hoje.data.nome})</span>}
           </p>
+          {hoje.data && rascunho.paleta !== hoje.data.paleta && (
+            <p className="mt-0.5 text-xs text-aura-graphite-soft">
+              Ao salvar a paleta escolhida, {hoje.data.nome} fica pausado até {dataBr(`2000-${hoje.data.fim}`)} e volta sozinho no ano que vem.
+            </p>
+          )}
+          {pausadas.map((a) => (
+            <p key={a.id} className="mt-0.5 text-xs text-aura-graphite-soft">
+              {a.nome} está pausado até {dataBr(a.pausadaAte as string)} (vale a paleta escolhida).{" "}
+              <button
+                type="button"
+                className="font-medium text-aura-petrol-600 underline"
+                onClick={() => mudarData(a.id, { pausadaAte: undefined })}
+              >
+                Voltar a usar {a.nome}
+              </button>
+            </p>
+          ))}
           <p className="mt-0.5 text-xs text-aura-graphite-soft">
             Clicar numa opção já mostra na sua tela. A equipe toda só vê depois de salvar.
           </p>
