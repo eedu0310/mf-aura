@@ -10,7 +10,7 @@ import {
 import { useUserProfile } from "@/lib/user-profile-context";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CampoMoeda } from "@/components/shared/campo-moeda";
-import { mesEmBrasilia } from "@/lib/meta-mensal";
+import { faltaNaMeta, mesEmBrasilia } from "@/lib/meta-mensal";
 import { classeBotao } from "@/components/ui";
 
 interface FormState {
@@ -111,8 +111,9 @@ export function CompromissoMensalModal({ onClose, obrigatorio = false }: { onClo
   }
 
     async function handleEnviar() {
-    if (!form.metaFaturamento || !form.metaClientesNovos) {
-      alert("Preencha pelo menos faturamento e clientes novos");
+    const falta = faltaNaMeta(form);
+    if (falta.length) {
+      alert(`Falta preencher: ${falta.join(" e ")}.\n\nDigite o número dentro do campo — se ele aparece em cinza, está vazio.`);
       return;
     }
 

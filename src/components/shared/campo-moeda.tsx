@@ -47,7 +47,9 @@ export function CampoMoeda({
           required={required}
           value={agruparDigitos(valor)}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
-          placeholder={placeholder ?? "200.000"}
+          // 01/12/2026: o exemplo "200.000" em cinza parecia valor já digitado —
+          // a vendedora enviou a meta "preenchida" e o sistema dizia que faltava.
+          placeholder={placeholder ?? "Digite o valor"}
           className={
             className ??
             "aura-input pl-10"
