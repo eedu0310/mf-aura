@@ -4,6 +4,7 @@ import { getSupabaseServiceClient } from "@/lib/supabase/service";
 import { contaDaLoja, ligarAvisos } from "@/lib/meta/cliente";
 import { importarHistorico } from "@/lib/meta/importar";
 import { SITE, contasLiberadas, credenciais, lerEstado, trocarCodigo } from "@/lib/meta/conectar";
+import { escolherContaDaLoja } from "@/lib/meta/escolher-conta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,14 +44,20 @@ export async function GET(request: Request) {
   try {
     const { token, expiraEmSegundos } = await trocarCodigo(code, app);
     const contas = await contasLiberadas(token);
-    if (!contas.length) {
-      return voltar(false, "Nenhuma conta do Instagram foi liberada. Clique em Conectar de novo e marque a conta da loja.");
-    }
-    if (contas.length > 1) {
-      const nomes = contas.map((c) => `@${c.usuario ?? c.igUserId}`).join(", ");
-      return voltar(false, `Foram liberadas ${contas.length} contas (${nomes}). Conecte de novo marcando só a conta da ${estado.empresa}.`);
-    }
-    const { igUserId, usuario } = contas[0];
+    // A Meta devolve todas as contas já liberadas (a da LF vinha junto e
+    // nenhuma loja nova conectava): escolherContaDaLoja separa a desta loja.
+    const { data: emOutras } = await sb
+      .from("meta_contas")
+      .select("ig_user_id")
+      .eq("ativo", true)
+      .neq("empresa", estado.empresa);
+    const escolha = escolherContaDaLoja(
+      contas,
+      estado.empresa,
+      new Set((emOutras ?? []).map((c) => String(c.ig_user_id))),
+    );
+    if ("erro" in escolha) return voltar(false, escolha.erro);
+    const { igUserId, usuario } = escolha.conta;
 
     // A mesma conta do Instagram não pode atender duas lojas: o aviso de
     // mensagem chega pelo id e iria para a loja errada.
