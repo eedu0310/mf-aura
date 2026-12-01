@@ -28,6 +28,7 @@ import { agenteBibliotecario } from "./bibliotecario";
 import { agenteCacadorBrechas } from "./cacador-brechas";
 import { agenteCacadorErros } from "./cacador-erros";
 import { agenteGuardiaoWhatsapp } from "./guardiao-whatsapp";
+import { agenteRevisorPendencias } from "./revisor-pendencias";
 
 export const AGENTES_NATIVOS: DefinicaoAgente[] = [
   agenteLeads,
@@ -41,6 +42,7 @@ export const AGENTES_NATIVOS: DefinicaoAgente[] = [
   agenteMetas,
   agenteOrcamento,
   agenteResumoGestor,
+  agenteRevisorPendencias,
   agenteQualidade,
   agenteConversas,
   agenteGuardiaoWhatsapp,

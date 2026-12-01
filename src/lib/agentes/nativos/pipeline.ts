@@ -10,6 +10,11 @@
  *   - sem cliente vinculado: sem relacionamento não dá para marcar o próximo
  *     contato, e o negócio some do radar do follow-up.
  *
+ * Retorno marcado no futuro (relacionamentos.proximo_contato_em) tira o
+ * "parado": o vendedor combinou com o cliente quando voltar a falar, não há o
+ * que cobrar até lá (01/12/2026: mesma regra dos alertas do WhatsApp; antes o
+ * card "Negócio parado há 55 dias" ficava mesmo com retorno para o mês que vem).
+ *
  * O que fica de fora de propósito:
  *   - "sem próximo contato" é do Analista de Follow-up (seria o mesmo card
  *     duas vezes);
@@ -22,7 +27,7 @@ import type { Achado, ContextoAgente, DefinicaoAgente, Prioridade, PropostaAgent
 import { acharEtapa, exigeValor } from "@/lib/funil";
 import { buscarUltimaAtividade, DIAS_PARA_PARADO, diasParadoDaLinha } from "@/lib/oportunidade-parada";
 import {
-  anotar, chaveDe, diaDaSemana, formatarMoeda, funilDe, funisDasLojas, lerTudo, limitarPorPessoa, negocioEmAberto, num,
+  anotar, chaveDe, diaDaSemana, formatarMoeda, funilDe, funisDasLojas, lerPorIds, lerTudo, limitarPorPessoa, negocioEmAberto, num,
   plural, responsaveisDaLoja, resumosPorGestor,
 } from "./comum";
 
@@ -67,7 +72,16 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
   const abertas = ops
     .filter((o) => negocioEmAberto(o.etapa, funilDe(funis, o.empresa)))
     .map((o) => ({ ...o, valor: num(o.valor) }));
-  const ultimaAtividade = await buscarUltimaAtividade(sb, abertas.map((o) => o.relacionamento_id));
+  const relIds = abertas.map((o) => o.relacionamento_id).filter((x): x is string => !!x);
+  const [ultimaAtividade, retornos] = await Promise.all([
+    buscarUltimaAtividade(sb, abertas.map((o) => o.relacionamento_id)),
+    lerPorIds<{ id: string; proximo_contato_em: string | null }>(relIds, (b, de, ate) =>
+      sb.from("relacionamentos").select("id, proximo_contato_em").in("id", b).order("id").range(de, ate),
+    ),
+  ]);
+  const retornoFuturo = new Set(
+    retornos.filter((r) => r.proximo_contato_em && Date.parse(r.proximo_contato_em) > agora.getTime()).map((r) => r.id),
+  );
 
   const itens = abertas
     .map((o) => {
@@ -75,7 +89,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
       const diasParado = diasParadoDaLinha(o, o.relacionamento_id ? ultimaAtividade.get(o.relacionamento_id) : null, agora);
       const d: DiagnosticoNegocio = {
         diasParado,
-        parado: diasParado >= DIAS_PARA_PARADO,
+        parado: diasParado >= DIAS_PARA_PARADO && !(o.relacionamento_id && retornoFuturo.has(o.relacionamento_id)),
         semValor: o.valor <= 0 && exigeValor(o.etapa, funil),
         semCliente: !o.relacionamento_id,
       };
