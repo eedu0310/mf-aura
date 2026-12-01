@@ -1,3 +1,4 @@
+import { ajustarParaOFuturo } from "@/lib/data-futura";
 export function agoraIso() {
   return new Date().toISOString();
 }
@@ -30,7 +31,11 @@ export function prazoParaIso(valor: string | null | undefined) {
 
   const isoData = valor.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (isoData) {
-    const [, ano, mes, dia] = isoData;
+    // Próximo contato nunca no passado: "15/01" escolhido em novembro é o
+    // 15/01 do ano que vem (ver src/lib/data-futura.ts).
+    const agora = new Date();
+    const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+    const [, ano, mes, dia] = ajustarParaOFuturo(valor, hoje).match(/^(\d{4})-(\d{2})-(\d{2})$/)!;
     const data = new Date(Number(ano), Number(mes) - 1, Number(dia), 12, 0, 0, 0);
     return Number.isNaN(data.getTime()) ? undefined : data.toISOString();
   }
