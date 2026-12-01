@@ -33,7 +33,15 @@ import {
   sendText,
   type WaMessage,
 } from "./live-manager";
-import { calcularAlertas, detectarEtapa, ficaForaDosAlertas, type Alerta } from "./stage-rules";
+import {
+  calcularAlertas,
+  detectarEtapa,
+  ficaForaDosAlertas,
+  filtrarPeloRetorno,
+  retornoAgendado,
+  type Alerta,
+  type RetornoDoVendedor,
+} from "./stage-rules";
 import { transcricoesDaConversa } from "./transcrever";
 import {
   acharEtapa,
@@ -1226,7 +1234,23 @@ export async function obterLead(userId: string, chatJid: string): Promise<LeadIn
   if (row && ficaForaDosAlertas({ natureza: row.natureza, etapaCard: etapaPipeline }, await carregarFunil(sb, await empresaDo(userId)))) {
     info.alertasIa = [];
   }
+  // Retorno marcado para o futuro: os avisos da última análise são de antes
+  // da decisão do vendedor e saem do painel até a data (Jociane, 01/12/2026).
+  if (row && retornoAgendado(await retornoDoCliente(sb, row.relacionamento_id ?? row.carteira_relacionamento_id))) {
+    info.alertasIa = [];
+  }
   return info;
+}
+
+/** O retorno que o vendedor marcou no cliente desta conversa (ver filtrarPeloRetorno). */
+async function retornoDoCliente(sb: any, relacionamentoId: string | null | undefined): Promise<RetornoDoVendedor | null> {
+  if (!relacionamentoId) return null;
+  const { data } = await sb
+    .from("relacionamentos")
+    .select("proximo_contato_em, ultimo_contato_em")
+    .eq("id", relacionamentoId)
+    .maybeSingle();
+  return data ? { proximoContatoEm: data.proximo_contato_em ?? null, ultimoContatoEm: data.ultimo_contato_em ?? null } : null;
 }
 
 /** Resumo leve de todos os leads (para a lista de conversas). */
@@ -1243,11 +1267,12 @@ export async function listarLeads(userId: string) {
         lead: boolean;
         natureza: NaturezaContato | null;
         categoria: CategoriaContato | null;
+        retorno: RetornoDoVendedor | null;
       }
     >;
   const { data } = await sb
     .from("whatsapp_ia_leads")
-    .select("chat_jid, etapa, ignorado, natureza, categoria, oportunidade_id, relacionamento_id")
+    .select("chat_jid, etapa, ignorado, natureza, categoria, oportunidade_id, relacionamento_id, carteira_relacionamento_id")
     .eq("owner_id", userId);
   const out: Record<
     string,
@@ -1258,8 +1283,25 @@ export async function listarLeads(userId: string) {
       lead: boolean;
       natureza: NaturezaContato | null;
       categoria: CategoriaContato | null;
+      retorno: RetornoDoVendedor | null;
     }
   > = {};
+  // O retorno que o vendedor marcou em cada cliente (ver filtrarPeloRetorno).
+  const retornos = new Map<string, RetornoDoVendedor>();
+  const rels = [
+    ...new Set(
+      (data ?? [])
+        .map((r) => (r.relacionamento_id ?? r.carteira_relacionamento_id) as string | null)
+        .filter((x): x is string => !!x),
+    ),
+  ];
+  for (let i = 0; i < rels.length; i += 200) {
+    const { data: rs } = await sb
+      .from("relacionamentos")
+      .select("id, proximo_contato_em, ultimo_contato_em")
+      .in("id", rels.slice(i, i + 200));
+    for (const r of rs ?? []) retornos.set(r.id, { proximoContatoEm: r.proximo_contato_em ?? null, ultimoContatoEm: r.ultimo_contato_em ?? null });
+  }
   // A etapa do CARD (não a que a IA detectou): é ela que diz se o vendedor já
   // tirou o contato da frente — Leads frios, Perdidos, Pós-venda.
   const etapaDoCard = new Map<string, string>();
@@ -1277,6 +1319,7 @@ export async function listarLeads(userId: string) {
       // Vao para a etiqueta ao lado do nome na lista de conversas.
       natureza: ehNatureza(r.natureza) ? r.natureza : null,
       categoria: ehCategoria(r.categoria) ? r.categoria : null,
+      retorno: retornos.get((r.relacionamento_id ?? r.carteira_relacionamento_id) as string) ?? null,
     };
   }
   return out;
@@ -1861,6 +1904,11 @@ export async function analisarConversa(
     if (ficaForaDosAlertas({ natureza: row?.natureza ?? null, etapaCard: etapaFinalDoCard }, funil)) {
       patch.alertas = [];
     }
+    // Retorno marcado para o futuro: não guarda aviso para cobrar antes da
+    // data que o vendedor escolheu (a contagem de "leads em alerta" lê daqui).
+    if (retornoAgendado(await retornoDoCliente(sb, row?.relacionamento_id ?? row?.carteira_relacionamento_id ?? patch.relacionamento_id))) {
+      patch.alertas = [];
+    }
 
     if (aviso) avisos.set(key, aviso);
     else avisos.delete(key);
@@ -2403,7 +2451,7 @@ async function varredura() {
         const info = leads[chat.id];
         if (!info?.lead || info.ignorado || ficaForaDosAlertas(info, funilDoVendedor)) continue;
         const msgs = getMessages(userId, chat.id);
-        for (const alerta of calcularAlertas(msgs)) {
+        for (const alerta of filtrarPeloRetorno(calcularAlertas(msgs), info.retorno)) {
           const grave =
             (alerta.tipo === "sem_resposta" && alerta.nivel !== "medio") ||
             (alerta.tipo === "follow_up" && alerta.nivel === "alto");
@@ -2581,7 +2629,7 @@ export async function alertasDoChat(userId: string, chatJid: string) {
   if (sb) {
     const { data: row } = await sb
       .from("whatsapp_ia_leads")
-      .select("natureza, oportunidade_id")
+      .select("natureza, oportunidade_id, relacionamento_id, carteira_relacionamento_id")
       .eq("owner_id", userId)
       .eq("chat_jid", chatJid)
       .maybeSingle();
@@ -2592,6 +2640,8 @@ export async function alertasDoChat(userId: string, chatJid: string) {
         etapaCard = op?.etapa ?? null;
       }
       if (ficaForaDosAlertas({ natureza: row.natureza, etapaCard }, await carregarFunil(sb, await empresaDo(userId)))) return [];
+      const retorno = await retornoDoCliente(sb, row.relacionamento_id ?? row.carteira_relacionamento_id);
+      return filtrarPeloRetorno(calcularAlertas(getMessages(userId, chatJid)), retorno);
     }
   }
   return calcularAlertas(getMessages(userId, chatJid));

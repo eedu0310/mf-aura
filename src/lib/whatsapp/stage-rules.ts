@@ -236,6 +236,38 @@ export function calcularAlertas(msgs: MsgLike[], agora = Date.now()): Alerta[] {
  * Se o cliente frio voltar a conversar, a análise da IA avança o card e o
  * alerta volta sozinho.
  */
+/**
+ * O RETORNO QUE O VENDEDOR MARCOU vale mais que o relógio da conversa.
+ *
+ * Jociane (01/12/2026): registrava o contato com o próximo retorno lá para a
+ * frente (18/12, 15/01, 20/02), voltava o card, e o WhatsApp continuava
+ * cobrando "hora do follow-up" e mostrando os avisos da IA — como se ela não
+ * tivesse decidido nada.
+ *
+ * Com retorno marcado para o futuro:
+ *   - "hora do follow-up" sai (ela já marcou quando volta a falar);
+ *   - os avisos da IA saem do painel (são da conversa antes da decisão);
+ *   - "cliente aguardando resposta" continua SÓ se o cliente escreveu depois
+ *     do último contato que ela registrou — mensagem nova sempre cobra.
+ * Quando a data chega, tudo volta a valer.
+ */
+export interface RetornoDoVendedor {
+  proximoContatoEm: string | null;
+  ultimoContatoEm: string | null;
+}
+
+export function retornoAgendado(r: RetornoDoVendedor | null | undefined, agora = Date.now()): boolean {
+  if (!r?.proximoContatoEm) return false;
+  const quando = Date.parse(r.proximoContatoEm);
+  return Number.isFinite(quando) && quando > agora;
+}
+
+export function filtrarPeloRetorno(alertas: Alerta[], r: RetornoDoVendedor | null | undefined, agora = Date.now()): Alerta[] {
+  if (!retornoAgendado(r, agora)) return alertas;
+  const registrado = r?.ultimoContatoEm ? Date.parse(r.ultimoContatoEm) : NaN;
+  return alertas.filter((a) => a.tipo === "sem_resposta" && (!Number.isFinite(registrado) || a.desde > registrado));
+}
+
 export function ficaForaDosAlertas(
   info: { natureza?: string | null; etapaCard?: string | null },
   funil: EtapaFunil[],

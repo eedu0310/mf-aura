@@ -2,7 +2,7 @@
  * Quem sai dos alertas de lead do WhatsApp (Elton, 27/11/2026: "mesmo
  * colocando lead frio não sai dos leads em alerta").
  */
-import { ficaForaDosAlertas } from "./stage-rules";
+import { ficaForaDosAlertas, retornoAgendado, filtrarPeloRetorno } from "./stage-rules";
 import { FUNIL_PADRAO, type EtapaFunil } from "@/lib/funil";
 
 let passou = 0;
@@ -32,6 +32,24 @@ conferir("etapa que não existe mais no funil não some com o alerta", ficaForaD
 // A loja que renomeou a coluna: vale a chave, não o nome.
 const renomeado = funil.map((e) => (e.chave === "lead_frio" ? { ...e, nome: "Curiosos" } : e));
 conferir("coluna de frios renomeada continua saindo", ficaForaDosAlertas({ natureza: "lead", etapaCard: "Curiosos" }, renomeado), true);
+
+// ---- retorno marcado pelo vendedor (Jociane, 01/12/2026)
+{
+  const agora = Date.parse("2026-12-01T13:00:00Z");
+  const followUp = { tipo: "follow_up" as const, nivel: "alto" as const, texto: "hora do follow-up", desde: agora - 3 * 86400e3 };
+  const aguardandoAntigo = { tipo: "sem_resposta" as const, nivel: "critico" as const, texto: "aguardando", desde: agora - 2 * 86400e3 };
+  const aguardandoNovo = { tipo: "sem_resposta" as const, nivel: "critico" as const, texto: "aguardando", desde: agora - 3600e3 };
+  const marcouJaneiro = { proximoContatoEm: "2027-01-15T15:00:00Z", ultimoContatoEm: new Date(agora - 86400e3).toISOString() };
+  const dataPassou = { proximoContatoEm: "2026-11-29T15:00:00Z", ultimoContatoEm: null };
+
+  conferir("retorno em janeiro: está agendado", retornoAgendado(marcouJaneiro, agora), true);
+  conferir("retorno que já passou: não está", retornoAgendado(dataPassou, agora), false);
+  conferir("sem retorno marcado: não está", retornoAgendado({ proximoContatoEm: null, ultimoContatoEm: null }, agora), false);
+  conferir("retorno marcado: some o 'hora do follow-up'", filtrarPeloRetorno([followUp], marcouJaneiro, agora), []);
+  conferir("retorno marcado: some o aguardando de antes do contato registrado", filtrarPeloRetorno([aguardandoAntigo], marcouJaneiro, agora), []);
+  conferir("retorno marcado: cliente escreveu DEPOIS, continua cobrando", filtrarPeloRetorno([aguardandoNovo], marcouJaneiro, agora).length, 1);
+  conferir("data passou: os alertas voltam", filtrarPeloRetorno([followUp, aguardandoAntigo], dataPassou, agora).length, 2);
+}
 
 if (falhas.length) {
   console.error(`${falhas.length} verificação(ões) falharam:\n\n${falhas.join("\n\n")}`);

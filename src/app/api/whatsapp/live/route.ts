@@ -30,7 +30,7 @@ import {
   marcarLeadRespondidoPorTelefone,
   obterLead,
 } from "@/lib/whatsapp/supervisor";
-import { calcularAlertas, ficaForaDosAlertas } from "@/lib/whatsapp/stage-rules";
+import { calcularAlertas, ficaForaDosAlertas, filtrarPeloRetorno } from "@/lib/whatsapp/stage-rules";
 import { nomesDasEtapas, type Etapa } from "@/lib/funil";
 import { carregarFunil } from "@/lib/funil-servidor";
 import {
@@ -157,7 +157,8 @@ export async function GET(request: NextRequest) {
   for (const c of state.chats) {
     const info = leads[c.id];
     if (info?.lead && !info.ignorado && !ficaForaDosAlertas(info, funil)) {
-      const a = calcularAlertas(getMessages(userId, c.id));
+      // Retorno marcado pelo vendedor para o futuro: não cobra antes da data.
+      const a = filtrarPeloRetorno(calcularAlertas(getMessages(userId, c.id)), info.retorno);
       if (a.length) alertas[c.id] = a;
     }
   }
