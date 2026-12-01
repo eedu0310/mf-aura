@@ -64,6 +64,8 @@ export const SENSIVEIS: RegExp[] = [
   /(^|\/)(permiss|acesso)[\w-]*\.tsx?$/,
   /(vendas?|metas?|comiss|premi|pontua)[\w-]*\.tsx?$/i,
   /^package(-lock)?\.json$/,
+  // O manual que o próprio agente lê: mudar as regras dele passa por gente.
+  /^(CLAUDE|AGENTS)\.md$/,
   /^next\.config\./,
   /^tsconfig\.json$/,
 ];

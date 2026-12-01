@@ -38,6 +38,8 @@ igual(grav([arq("src/components/vendas-view.tsx", 2)]), "grave", "vendas: grave"
 igual(grav([arq("src/lib/metas-mensais.ts", 2)]), "grave", "metas: grave");
 igual(grav([arq("package.json", 1)]), "grave", "dependências: grave");
 igual(grav([arq("src/lib/agentes/motor.ts", 3)]), "grave", "motor dos agentes: grave");
+igual(grav([arq("CLAUDE.md", 3)]), "grave", "mudar o manual do agente: grave");
+igual(grav([arq("docs/aprendizados-do-programador.md", 2), arq("src/lib/periodo.ts", 5)]), "leve", "anotar lição no caderno: leve");
 igual(grav([arq("src/lib/a.ts", 200)]), "grave", "mais de 150 linhas: grave");
 igual(grav(Array.from({ length: 7 }, (_, i) => arq(`src/lib/x${i}.ts`, 2))), "grave", "mais de 6 arquivos: grave");
 igual(grav([arq("src/lib/velho.ts", 5, "removed")]), "grave", "apagar arquivo: grave");
