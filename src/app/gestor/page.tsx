@@ -3,6 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { SaudeSistema } from "@/components/gestor/saude-sistema";
+import { AgenteProgramador } from "@/components/gestor/agente-programador";
 import { DashboardTab } from "@/components/gestor/dashboard-tab";
 import { UsuariosTab } from "@/components/gestor/usuarios-tab";
 import { ConfiguracoesTab } from "@/components/gestor/configuracoes-tab";
@@ -119,6 +120,7 @@ export default function GestorPage() {
       {atual.id === "avaliacoes" && <AvaliacoesTab />}
       {atual.id === "custo-ia" && <CustoIAPainel />}
       {atual.id === "saude" && souMestre && <SaudeSistema />}
+      {atual.id === "programador" && souMestre && <AgenteProgramador />}
       {atual.id === "aparencia" && souMestre && <AparenciaTab />}
       {atual.id === "configuracoes" && <ConfiguracoesTab />}
       {atual.id === "marketing" && <MarketingTab />}

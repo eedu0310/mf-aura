@@ -27,6 +27,7 @@ import {
   GitBranch,
   GraduationCap,
   HeartPulse,
+  Wrench,
   KeyRound,
   Lightbulb,
   LayoutDashboard,
@@ -53,6 +54,7 @@ import { usarMeuAcesso } from "@/lib/usar-permissoes";
 
 export type AbaGestor =
   | "aparencia"
+  | "programador"
   | "relatorio-semanal"
   | "leads-excluidos"
   | "aura"
@@ -107,6 +109,7 @@ export const ABAS_GESTOR: Array<{
   // Agentes (a equipe de IA: escritório virtual, quem é quem, propostas e o que ela sabe)
   { id: "escritorio", label: "Escritório", descricao: "Os agentes trabalhando agora, a Diretora e a conversa da equipe", icon: Armchair, area: "agentes" },
   { id: "agentes-equipe", label: "Equipe", descricao: "Todos os agentes por setor: agenda, achados, custo e orçamento", icon: Bot, area: "agentes" },
+  { id: "programador", label: "Agente Programador", descricao: "Peça mudanças no sistema e aprove as correções graves", icon: Wrench, area: "agentes", soMestre: true },
   { id: "propostas", label: "Propostas e criados", descricao: "Agentes novos que a equipe pediu e os que já foram criados", icon: Lightbulb, area: "agentes" },
   { id: "conhecimento", label: "Base de conhecimento", descricao: "O que a AURA sabe e como isso fica protegido", icon: BookOpen, area: "agentes" },
   // Equipe

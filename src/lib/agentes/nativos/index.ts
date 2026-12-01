@@ -29,6 +29,7 @@ import { agenteCacadorBrechas } from "./cacador-brechas";
 import { agenteCacadorErros } from "./cacador-erros";
 import { agenteGuardiaoWhatsapp } from "./guardiao-whatsapp";
 import { agenteRevisorPendencias } from "./revisor-pendencias";
+import { agenteProgramador } from "./programador";
 
 export const AGENTES_NATIVOS: DefinicaoAgente[] = [
   agenteLeads,
@@ -52,6 +53,8 @@ export const AGENTES_NATIVOS: DefinicaoAgente[] = [
   // Equipe Vermelha: só leem e sondam; dizem o que está aberto ou quebrado e como arrumar.
   agenteCacadorBrechas,
   agenteCacadorErros,
+  // Corrige o que os caçadores acham (e o que o gestor pede), pelo GitHub.
+  agenteProgramador,
 ];
 
 export function agenteNativo(id: string): DefinicaoAgente | undefined {
