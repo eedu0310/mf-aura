@@ -317,7 +317,14 @@ function rodar(programa: string, args: string[], tempoMs: number, codigosOk: num
   return new Promise((resolve, reject) => {
     execFile(programa, args, { timeout: tempoMs, maxBuffer: 4 * 1024 * 1024 }, (erro, stdout, stderr) => {
       const codigo = typeof (erro as { code?: unknown } | null)?.code === "number" ? (erro as { code: number }).code : null;
-      if (erro && !(codigo !== null && codigosOk.includes(codigo) && !(erro as { killed?: boolean }).killed)) reject(new Error((String(stderr || "").trim().split("\n").pop() || erro.message).slice(0, 300)));
+      const cortado = !!(erro as { killed?: boolean } | null)?.killed;
+      if (erro && !(codigo !== null && codigosOk.includes(codigo) && !cortado)) {
+        const ultimaLinha = String(stderr || "").trim().split("\n").pop() || "";
+        // Cortado pelo tempo: o rclone não chega a escrever o motivo e a
+        // mensagem do Node é só "Command failed: <comando>" (30/11/2026).
+        const motivo = cortado ? `tempo esgotado (${Math.round(tempoMs / 60_000)} min)${ultimaLinha ? `: ${ultimaLinha}` : ""}` : ultimaLinha || erro.message;
+        reject(new Error(motivo.slice(0, 300)));
+      }
       else resolve(String(stdout));
     });
   });
@@ -351,6 +358,14 @@ export const CONFIG_RCLONE = process.env.AURA_RCLONE_CONFIG || "/etc/aura/rclone
 const comConfig = (args: string[]) => (fs.existsSync(CONFIG_RCLONE) ? [...args, "--config", CONFIG_RCLONE] : args);
 export const PASTA_NO_DRIVE = "AURA Backups";
 
+/**
+ * Falha que passa sozinha: limite do Google, envio travado (cortado pelo
+ * tempo) ou conexão caída. Vale tentar de novo; erro de configuração não.
+ */
+export function ehFalhaPassageira(mensagem: string): boolean {
+  return ehLimiteDoGoogle(mensagem) || /tempo esgotado|timeout|timed out|connection reset|broken pipe|unexpected EOF|no such host|\b50[023]\b/i.test(mensagem);
+}
+
 /** O Google respondeu "devagar" (limite de uso da API do Drive)? */
 export function ehLimiteDoGoogle(mensagem: string): boolean {
   return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|\b(403|429)\b|too many requests/i.test(mensagem);
@@ -363,18 +378,32 @@ export function ehLimiteDoGoogle(mensagem: string): boolean {
  * rclone e, se o Google ainda assim recusar, até 3 rodadas com espera de 20
  * e 40 segundos entre elas.
  */
+/*
+ * 30/11/2026: o pacote das sessões (68 MB) travou no envio, o processo foi
+ * cortado aos 15 minutos sem motivo nenhum no log e o resto nem foi tentado.
+ * Agora: o rclone desiste sozinho de uma conexão parada há 2 minutos
+ * (--timeout) e tenta de novo; manda em pedaços de 32 MB (menos chamadas à
+ * API do Google); escreve o erro no stderr (--log-level ERROR); e cada
+ * rodada tem até 20 minutos.
+ */
+export const ARGS_RCLONE_COPIA = [
+  "--retries", "3",
+  "--low-level-retries", "20",
+  "--tpslimit", "4",
+  "--timeout", "2m",
+  "--contimeout", "30s",
+  "--drive-chunk-size", "32M",
+  "--log-level", "ERROR",
+];
+
 async function copiarComPaciencia(arquivo: string, destino: string): Promise<void> {
   for (let tentativa = 1; ; tentativa++) {
     try {
-      await rodar(
-        "rclone",
-        comConfig(["copy", arquivo, destino, "--retries", "3", "--low-level-retries", "20", "--tpslimit", "4"]),
-        15 * 60_000,
-      );
+      await rodar("rclone", comConfig(["copy", arquivo, destino, ...ARGS_RCLONE_COPIA]), 20 * 60_000);
       return;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (tentativa >= 3 || !ehLimiteDoGoogle(msg)) throw e;
+      if (tentativa >= 3 || !ehFalhaPassageira(msg)) throw e;
       // Esperas curtas: o cron corta a chamada em 5 minutos.
       await new Promise((r) => setTimeout(r, tentativa * 20_000));
     }
@@ -393,8 +422,22 @@ export async function enviarParaDrive(arquivos: string[], dia: string): Promise<
   }
   const destino = `${REMOTO_DRIVE}:${PASTA_NO_DRIVE}/${dia}`;
   try {
-    // Qualquer arquivo que falhar cai no catch: nada antigo é apagado.
-    for (const a of arquivos) await copiarComPaciencia(a, destino);
+    // Cada arquivo por conta própria: um que trava não impede os outros de
+    // subirem (30/11/2026 as sessões travaram e o pacote do sistema nem foi
+    // tentado). Se qualquer um falhar, nada antigo é apagado.
+    const subiram: string[] = [];
+    const naoSubiram: string[] = [];
+    for (const a of arquivos) {
+      try {
+        await copiarComPaciencia(a, destino);
+        subiram.push(path.basename(a));
+      } catch (e) {
+        naoSubiram.push(`${path.basename(a)}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (naoSubiram.length) {
+      return `FALHOU: ${naoSubiram.join(" | ")}${subiram.length ? ` (subiram: ${subiram.join(", ")})` : ""}`;
+    }
     // Hoje subiu inteiro: saem as pastas dos dias anteriores (só dentro de "AURA Backups").
     const raiz = `${REMOTO_DRIVE}:${PASTA_NO_DRIVE}`;
     const listadas = (await rodar("rclone", comConfig(["lsf", raiz, "--dirs-only"]), 60_000).catch(() => "")).split("\n");

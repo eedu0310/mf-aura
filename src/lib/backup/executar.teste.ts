@@ -17,6 +17,8 @@ import {
   nomesDoDia,
   EXCLUIDOS_DO_SISTEMA,
   ehLimiteDoGoogle,
+  ehFalhaPassageira,
+  ARGS_RCLONE_COPIA,
 } from "./executar";
 
 let passou = 0;
@@ -102,6 +104,14 @@ conferir("o código e o .git não ficam de fora", ["src", ".git", "supabase", "d
 conferir("rateLimitExceeded é limite", ehLimiteDoGoogle("Failed to copy: googleapi: Error 403: User Rate Limit Exceeded, rateLimitExceeded"), true);
 conferir("429 é limite", ehLimiteDoGoogle("HTTP 429 Too Many Requests"), true);
 conferir("arquivo inexistente não é limite", ehLimiteDoGoogle("directory not found"), false);
+
+// ---- Drive: envio travado também tenta de novo (30/11/2026)
+conferir("cortado pelo tempo tenta de novo", ehFalhaPassageira("tempo esgotado (20 min)"), true);
+conferir("conexão caída tenta de novo", ehFalhaPassageira("read tcp: connection reset by peer"), true);
+conferir("limite do Google continua tentando de novo", ehFalhaPassageira("rateLimitExceeded"), true);
+conferir("remote errado não adianta repetir", ehFalhaPassageira("didn't find section in config file"), false);
+conferir("rclone desiste de conexão parada", ARGS_RCLONE_COPIA.join(" ").includes("--timeout 2m"), true);
+conferir("rclone escreve o motivo do erro", ARGS_RCLONE_COPIA.join(" ").includes("--log-level ERROR"), true);
 
 if (falhas.length) {
   console.error(`${falhas.length} verificação(ões) falharam:\n\n${falhas.join("\n\n")}`);
