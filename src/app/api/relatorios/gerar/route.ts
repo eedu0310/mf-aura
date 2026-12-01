@@ -31,12 +31,38 @@ export async function POST(request: Request) {
   if (!corpo || typeof corpo !== "object") {
     return NextResponse.json({ erro: "Pedido inválido." }, { status: 400 });
   }
-  const { tipo, vendedorId, vendedorNome } = corpo as {
+  const { tipo, vendedorId, vendedorNome, inicio, fim } = corpo as {
     tipo?: string;
     vendedorId?: string;
     vendedorNome?: string;
+    /** Período escolhido (AAAA-MM-DD). Sem eles vale a semana/mês de sempre. */
+    inicio?: string;
+    fim?: string;
   };
-  const agora = new Date();
+  let agora = new Date();
+
+  /*
+   * Período personalizado (01/12/2026: "quero determinar de tal data até tal
+   * data"). Dias de São Paulo; o fim vai até 23h59 daquele dia, sem passar de
+   * agora. No máximo um ano, para o relatório não virar um livro.
+   */
+  let inicioEscolhido: Date | null = null;
+  let rotulo: string | undefined;
+  if (inicio || fim) {
+    const ok = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (!ok(inicio) || !ok(fim) || inicio! > fim!) {
+      return NextResponse.json({ erro: "Escolha a data inicial e a final (a inicial antes da final)." }, { status: 400 });
+    }
+    inicioEscolhido = new Date(`${inicio}T00:00:00-03:00`);
+    const fimEscolhido = new Date(`${fim}T23:59:59-03:00`);
+    if (inicioEscolhido > agora) return NextResponse.json({ erro: "O período ainda não começou." }, { status: 400 });
+    if (fimEscolhido.getTime() - inicioEscolhido.getTime() > 366 * 86_400_000) {
+      return NextResponse.json({ erro: "Escolha um período de até um ano." }, { status: 400 });
+    }
+    if (fimEscolhido < agora) agora = fimEscolhido;
+    const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    rotulo = `de ${br(inicio!)} a ${br(fim!)}`;
+  }
 
   try {
     if (tipo === "semanal_vendedor") {
@@ -72,8 +98,9 @@ export async function POST(request: Request) {
         alvoId,
         nome ?? "Vendedor",
         empresaAlvo,
-        inicioDaSemana(),
-        agora
+        inicioEscolhido ?? inicioDaSemana(),
+        agora,
+        rotulo,
       );
       if (resultado.erro) return NextResponse.json({ erro: resultado.erro }, { status: 500 });
       return NextResponse.json({ conteudo: resultado.conteudo });
@@ -83,7 +110,7 @@ export async function POST(request: Request) {
       if (!mandaNaLoja(auth)) {
         return NextResponse.json({ erro: "Só o Gestor pode gerar esse relatório." }, { status: 403 });
       }
-      const periodoInicio = tipo === "mensal_diretor" ? inicioDoMes() : inicioDaSemana();
+      const periodoInicio = inicioEscolhido ?? (tipo === "mensal_diretor" ? inicioDoMes() : inicioDaSemana());
 
       // Um relatório POR LOJA — nunca misturado. Cada loja tem sua
       // própria equipe e seus próprios números. Só o mestre gera as quatro:
@@ -93,7 +120,7 @@ export async function POST(request: Request) {
       const resultadosPorLoja = await Promise.all(
         lojas.map(async (empresa) => ({
           empresa,
-          resultado: await gerarRelatorioLoja(auth.supabase, empresa, periodoInicio, agora, tipo),
+          resultado: await gerarRelatorioLoja(auth.supabase, empresa, periodoInicio, agora, tipo, rotulo),
         }))
       );
 

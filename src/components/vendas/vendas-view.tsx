@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { SeletorPeriodo } from "@/components/seletor-periodo";
+import { dentroDoPeriodo, periodoDoAtalho, textoDoPeriodo, type Periodo } from "@/lib/periodo";
 import { Layers, TrendingUp, AlertCircle, Plus, Download, Pencil, Trash2, CheckCircle2 } from "lucide-react";
 import { AuraInsightCard } from "@/components/aura/aura-insight-card";
 import { useAppData } from "@/lib/app-data-context";
@@ -31,6 +33,8 @@ export function VendasView() {
   const { profile } = useUserProfile();
   const [filtroEmpresa, setFiltroEmpresa] = useState<string>("todas");
   const [abaSelecionada, setAbaSelecionada] = useState<"realizadas" | "fechadas" | "resumo">("realizadas");
+  // Período de/até (01/12/2026: "quero determinar de tal data até tal data").
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("tudo"));
 
   // ============================================
   // VERIFICAR CARGO DO USUÁRIO
@@ -95,17 +99,21 @@ export function VendasView() {
   // APLICAR FILTRO DE EMPRESA
   // ============================================
 
-  const vendasFiltradas =
+  const vendasFiltradas = (
     filtroEmpresa === "todas"
       ? vendasVisiveis
-      : vendasVisiveis.filter((v) => (v.empresa || "Sem empresa") === filtroEmpresa);
+      : vendasVisiveis.filter((v) => (v.empresa || "Sem empresa") === filtroEmpresa)
+  ).filter((v) => dentroDoPeriodo(v.data, periodo));
 
-  const oportunidadeFechadosFiltradas =
+  // Negócio ganho: a data que vale é a da última mudança do card (quando foi
+  // para Fechamento), não a de criação.
+  const oportunidadeFechadosFiltradas = (
     filtroEmpresa === "todas"
       ? oportunidadesVisíveis
       : oportunidadesVisíveis.filter(
           (o) => (o.empresa || "Sem empresa") === filtroEmpresa
-        );
+        )
+  ).filter((o) => dentroDoPeriodo(o.atualizado ?? o.criadoEm ?? null, periodo));
 
   // ============================================
   // CÁLCULOS
@@ -189,6 +197,10 @@ export function VendasView() {
       />
 
       <div className="space-y-6">
+      <div className="aura-card flex flex-col gap-1.5 p-4">
+        <SeletorPeriodo valor={periodo} aoMudar={setPeriodo} />
+        <p className="text-xs text-aura-graphite-soft">Mostrando: {textoDoPeriodo(periodo)}</p>
+      </div>
       <AuraInsightCard pagina="vendas" />
 
       {/* Cards de Resumo */}

@@ -275,7 +275,9 @@ export async function gerarRelatorioVendedor(
   nome: string,
   empresa: string,
   periodoInicio: Date,
-  periodoFim: Date
+  periodoFim: Date,
+  /** Período escolhido pelo usuário ("de 10/11 a 20/11"): o texto fala dele, não da "semana". */
+  rotuloPersonalizado?: string,
 ): Promise<{ conteudo: string; dados: DadosVendedor; erro?: undefined } | { conteudo?: undefined; dados?: undefined; erro: string }> {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.CLAUDE_API_KEY) {
     const msg = "Falta a chave da IA (ANTHROPIC_API_KEY) no .env.local do servidor.";
@@ -298,7 +300,7 @@ export async function gerarRelatorioVendedor(
   let texto: string;
   try {
     texto = await chamarClaude({
-      sistema: `Você é a AURA Coach, secretária/analista pessoal de vendedores de uma rede de lojas de lareiras e aquecimento. Escreva um relatório curto e direto sobre a semana do vendedor, em português, com EXATAMENTE esta estrutura (use os títulos literalmente):
+      sistema: `Você é a AURA Coach, secretária/analista pessoal de vendedores de uma rede de lojas de lareiras e aquecimento. Escreva um relatório curto e direto sobre ${rotuloPersonalizado ? `o período ${rotuloPersonalizado}` : "a semana"} do vendedor, em português, com EXATAMENTE esta estrutura (use os títulos literalmente):
 
 Pontos fortes
 (1-2 frases citando o que foi bom, baseado só nos dados reais)
@@ -307,7 +309,7 @@ Pontos de atenção
 (1-3 frases apontando problemas reais: clientes sem contato, conversão caindo, poucas visitas etc. IMPORTANTE: se o vendedor tiver metas do mês definidas (comparação abaixo), esse é o primeiro lugar pra apontar — cite explicitamente qual item está abaixo do ritmo esperado pra essa altura do mês/semana, com os números reais dele mesmo)
 
 Prioridades da Semana
-(2-4 ações concretas e práticas pra próxima semana, como se você fosse a secretária dele: "retornar orçamento pro cliente X", "ligar pra Y", "faltam Z visitas pra bater a meta de arquitetos", etc — baseado nos dados)
+(2-4 ações concretas e práticas pra ${rotuloPersonalizado ? "os próximos dias" : "próxima semana"}, como se você fosse a secretária dele: "retornar orçamento pro cliente X", "ligar pra Y", "faltam Z visitas pra bater a meta de arquitetos", etc — baseado nos dados)
 
 Seja específico, cite nomes e números quando disponíveis, nunca invente. Se os dados forem muito escassos, diga isso com gentileza em vez de inventar.`,
       pergunta: montarPromptVendedor(dados),
@@ -347,7 +349,9 @@ export async function gerarRelatorioLoja(
   empresa: string,
   periodoInicio: Date,
   periodoFim: Date,
-  tipo: "semanal_gestor" | "mensal_diretor"
+  tipo: "semanal_gestor" | "mensal_diretor",
+  /** Período escolhido pelo usuário ("de 10/11 a 20/11"). */
+  rotuloPersonalizado?: string,
 ): Promise<{ conteudo: string; erro?: undefined } | { conteudo?: undefined; erro: string }> {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.CLAUDE_API_KEY) {
     const msg = "Falta a chave da IA (ANTHROPIC_API_KEY) no .env.local do servidor.";
@@ -393,7 +397,7 @@ export async function gerarRelatorioLoja(
   let texto: string;
   try {
     texto = await chamarClaude({
-      sistema: `Você é um analista comercial sênior escrevendo o relatório ${tipo === "semanal_gestor" ? "semanal" : "mensal"} consolidado da loja ${empresa} para o Gestor. Analise os dados de cada vendedor e escreva um resumo direto em português: quem se destacou, quem precisa de atenção/conversa individual, e prioridades gerais da loja para o período seguinte. IMPORTANTE: quando um vendedor tiver metas do mês (Compromisso Mensal aprovado) e estiver claramente abaixo do combinado em algum item, aponte isso especificamente — é justamente pra isso que essas metas existem, pra dar ao gestor motivo concreto de conversa individual. Máximo 6 tópicos com "•". Cite vendedores pelo nome. Não invente dados.`,
+      sistema: `Você é um analista comercial sênior escrevendo o relatório ${rotuloPersonalizado ? `do período ${rotuloPersonalizado}` : tipo === "semanal_gestor" ? "semanal" : "mensal"} consolidado da loja ${empresa} para o Gestor. Analise os dados de cada vendedor e escreva um resumo direto em português: quem se destacou, quem precisa de atenção/conversa individual, e prioridades gerais da loja para o período seguinte. IMPORTANTE: quando um vendedor tiver metas do mês (Compromisso Mensal aprovado) e estiver claramente abaixo do combinado em algum item, aponte isso especificamente — é justamente pra isso que essas metas existem, pra dar ao gestor motivo concreto de conversa individual. Máximo 6 tópicos com "•". Cite vendedores pelo nome. Não invente dados.`,
       pergunta: resumoTextual,
       funcao: "relatorio",
     });
