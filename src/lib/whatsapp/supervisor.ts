@@ -1534,6 +1534,7 @@ export async function analisarConversa(
   if (!sb || !chat || msgs.length === 0) return;
 
   running.add(key);
+  rodadaDoSupervisor.analises += 1;
   try {
     const { data: row } = await sb
       .from("whatsapp_ia_leads")
@@ -2460,11 +2461,41 @@ async function perguntarSeEhLead(sb: SupabaseClient, userId: string) {
   }
 }
 
+/**
+ * Diário do Supervisor (aura_execucoes_cron, "supervisor-whatsapp"): ele roda
+ * dentro do servidor do WhatsApp, não por cron, e a mesa dele no escritório
+ * ficava "Ainda não rodou" para sempre (01/12/2026). Cada varredura de 5 min
+ * grava uma linha com quantas conversas foram analisadas desde a anterior.
+ */
+export const NOME_NO_DIARIO_SUPERVISOR = "supervisor-whatsapp";
+const rodadaDoSupervisor = ((globalThis as any).__auraSupRodada ??= { analises: 0 }) as { analises: number };
+
+async function gravarRodadaDoSupervisor(
+  sb: NonNullable<ReturnType<typeof db>>,
+  inicio: Date,
+  info: { vendedores: number; avisos: number; falhas: number },
+) {
+  const analises = rodadaDoSupervisor.analises;
+  rodadaDoSupervisor.analises = 0;
+  const { error } = await sb.from("aura_execucoes_cron").insert({
+    nome: NOME_NO_DIARIO_SUPERVISOR,
+    inicio: inicio.toISOString(),
+    fim: new Date().toISOString(),
+    ok: info.falhas === 0,
+    detalhe: { vendedoresConectados: info.vendedores, conversasAnalisadas: analises, avisosEnviados: info.avisos, falhas: info.falhas },
+  });
+  if (error) console.error("[supervisor] diário:", error.message);
+}
+
 /** A cada 5 minutos avisa o vendedor sobre leads sem resposta ou sem follow-up. */
 async function varredura() {
   const sb = db();
   if (!sb) return;
-  for (const userId of connectedUserIds()) {
+  const inicio = new Date();
+  const vendedores = connectedUserIds();
+  let avisos = 0;
+  let falhas = 0;
+  for (const userId of vendedores) {
     try {
       await anunciosParaRelacionamentos(sb, userId).catch((e) =>
         console.error("[supervisor] anúncios para Relacionamentos:", e?.message ?? e),
@@ -2489,6 +2520,7 @@ async function varredura() {
           const chave = `${userId}|${chat.id}|${alerta.tipo}|${alerta.desde}`;
           if (notified.has(chave)) continue;
           notified.add(chave);
+          avisos += 1;
           await notificar(
             sb,
             userId,
@@ -2500,9 +2532,11 @@ async function varredura() {
         }
       }
     } catch (e: any) {
+      falhas += 1;
       console.error("[supervisor] varredura:", e?.message ?? e);
     }
   }
+  await gravarRodadaDoSupervisor(sb, inicio, { vendedores: [...vendedores].length, avisos, falhas });
 }
 
 const atividadesDoDia = ((globalThis as any).__auraSupAtivDia ??= new Set<string>()) as Set<string>;

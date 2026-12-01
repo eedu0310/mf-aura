@@ -148,7 +148,8 @@ export const AGENTES_DO_SISTEMA: DefinicaoAgente[] = [
   },
   {
     // Roda dentro do servidor do WhatsApp (a cada mensagem e numa varredura de
-    // 5 em 5 minutos), não por um cron: por isso não tem diário de rodadas.
+    // 5 em 5 minutos), não por um cron. Desde 01/12/2026 a varredura grava o
+    // diário como "supervisor-whatsapp" (antes a mesa ficava "Ainda não rodou").
     // Hoje ele analisa e SUGERE; responder sozinho no WhatsApp vem depois.
     id: "sistema-whatsapp",
     nome: "Supervisor do WhatsApp",
@@ -178,4 +179,5 @@ export const CRON_DO_AGENTE_DO_SISTEMA: Record<string, string> = {
   // Os dois atendentes rodam no mesmo cron.
   "sistema-instagram": "assistentes",
   "sistema-chat-site": "assistentes",
+  "sistema-whatsapp": "supervisor-whatsapp",
 };

@@ -30,6 +30,7 @@ const CRONS_ESPERADOS: Array<{ nome: string; horas: number; rotulo: string }> = 
   // O Guardião do WhatsApp roda dentro do servidor e grava um retrato a cada
   // 5 minutos; uma hora sem retrato = o próprio Guardião parou (01/12/2026).
   { nome: "guardiao-whatsapp", horas: 1, rotulo: "Guardião do WhatsApp (a cada minuto, retrato a cada 5)" },
+  { nome: "supervisor-whatsapp", horas: 1, rotulo: "Supervisor do WhatsApp (varredura de 5 em 5 min)" },
 ];
 
 export async function sentinelaDeOperacao(sb: SupabaseClient, agora = new Date()): Promise<ResultadoSentinela> {
