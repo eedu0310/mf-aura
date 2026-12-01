@@ -2,11 +2,12 @@
  * Conversa do AURA com o GitHub, para o Agente Programador.
  *
  * O token (fine-grained, só do repositório do AURA: Contents, Pull requests e
- * Actions com escrita) fica em aura_segredos ("github_token"), gravado pelo
- * gestor mestre na tela do agente, ou na variável AURA_GITHUB_TOKEN da VPS.
- * Nunca volta para a tela nem vai para log.
+ * Actions com escrita) fica em aura_segredos ("github_token") CIFRADO pelo
+ * cofre (cofre.ts), gravado pelo gestor mestre na tela do agente, ou na
+ * variável AURA_GITHUB_TOKEN da VPS. Nunca volta para a tela nem vai para log.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { decifrar, segredoDoServidor } from "./cofre";
 import { ramoDoPedido, tituloDaRodada, type ArquivoMudado } from "./regras";
 
 export const REPOSITORIO = process.env.AURA_GITHUB_REPO || "eedu0310/mf-aura";
@@ -16,7 +17,10 @@ const API = "https://api.github.com";
 export async function tokenDoGithub(sb: SupabaseClient): Promise<string | null> {
   if (process.env.AURA_GITHUB_TOKEN) return process.env.AURA_GITHUB_TOKEN;
   const { data } = await sb.from("aura_segredos").select("valor").eq("nome", "github_token").maybeSingle();
-  return (data?.valor as string | undefined) ?? null;
+  const guardado = data?.valor as string | undefined;
+  const segredo = segredoDoServidor();
+  if (!guardado || !segredo) return null;
+  return decifrar(guardado, segredo);
 }
 
 export class ErroGithub extends Error {
