@@ -35,6 +35,13 @@ igual(dentroDoPeriodo(null, nov), false, "sem data, fora de um período");
 igual(dentroDoPeriodo(null, { atalho: "tudo", inicio: null, fim: null }), true, "tudo: entra até sem data");
 igual(periodoValido({ atalho: "personalizado", inicio: "2026-11-20", fim: "2026-11-10" }), false, "início depois do fim é inválido");
 igual(periodoValido(nov), true, "período normal é válido");
+const umDia: Periodo = { atalho: "personalizado", inicio: "2026-11-15", fim: "2026-11-15" };
+igual(periodoValido(umDia), true, "início e fim no mesmo dia é válido");
+igual(dentroDoPeriodo("2026-11-15", umDia), true, "período de um dia só inclui esse dia");
+igual(dentroDoPeriodo("2026-11-15T23:00:00Z", umDia), true, "instante às 20h do mesmo dia em SP entra");
+igual(dentroDoPeriodo("2026-11-16", umDia), false, "período de um dia só não inclui o dia seguinte");
+const invertido: Periodo = { atalho: "personalizado", inicio: "2026-12-01", fim: "2026-11-30" };
+igual(periodoValido(invertido), false, "fim um dia antes do início é inválido");
 igual(textoDoPeriodo(nov), "10/11/2026 a 20/11/2026", "texto do período");
 
 console.log(`  ${total - falhas}/${total} conferências ok`);
