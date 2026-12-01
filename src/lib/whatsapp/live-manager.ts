@@ -1782,6 +1782,53 @@ export async function logout(userId: string) {
  *   simultâneos com o WhatsApp, e isso é a receita para o servidor deles
  *   recusar tudo e derrubar as credenciais.
  */
+/**
+ * Últimas linhas do diagnóstico da conexão (.whatsapp-sessions/diagnostico.log
+ * e o arquivo anterior, .1). Só leitura. Com `quem`, só as linhas daquele
+ * vendedor. Antes o diagnóstico só podia ser lido dentro da VPS (01/12/2026:
+ * o QR ficou em "Gerando…" e não havia como ver o motivo pelo sistema).
+ */
+export function lerDiagnostico(quem: string | null, limite = 120): string[] {
+  const base = path.join(/*turbopackIgnore: true*/ SESSIONS_DIR, "diagnostico.log");
+  let linhas: string[] = [];
+  for (const arquivo of [`${base}.1`, base]) {
+    try {
+      linhas = linhas.concat(fs.readFileSync(arquivo, "utf8").split("\n").filter(Boolean));
+    } catch {
+      /* arquivo ainda não existe */
+    }
+  }
+  if (quem) linhas = linhas.filter((l) => l.includes(`[${quem}]`));
+  return linhas.slice(-Math.max(1, Math.min(limite, 1000)));
+}
+
+/** Retrato das sessões em memória, sem mexer em nenhuma. */
+export function resumoDasSessoes(): Array<{
+  userId: string;
+  status: string;
+  phone: string | null;
+  error: string | null;
+  reconnects: number;
+  jaAbriu: boolean;
+  manualStop: boolean;
+  conectandoHaSegundos: number | null;
+  temSocket: boolean;
+  temLoginSalvo: boolean;
+}> {
+  return Array.from(sessions.entries()).map(([userId, s]) => ({
+    userId,
+    status: s.status,
+    phone: s.phone,
+    error: s.error,
+    reconnects: s.reconnects,
+    jaAbriu: s.jaAbriu,
+    manualStop: s.manualStop,
+    conectandoHaSegundos: s.conectandoDesde ? Math.round((Date.now() - s.conectandoDesde) / 1000) : null,
+    temSocket: !!s.sock,
+    temLoginSalvo: hasSavedLogin(userId),
+  }));
+}
+
 export async function religarSessoesSalvas(): Promise<{ religadas: string[]; jaAtivas: string[] }> {
   const religadas: string[] = [];
   const jaAtivas: string[] = [];
