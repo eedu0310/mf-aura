@@ -363,6 +363,7 @@ async function loadBaileys() {
     useMultiFileAuthState: mod.useMultiFileAuthState,
     DisconnectReason: mod.DisconnectReason,
     fetchLatestBaileysVersion: mod.fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion: mod.fetchLatestWaWebVersion,
     downloadMediaMessage: mod.downloadMediaMessage,
     Browsers: mod.Browsers,
   };
@@ -854,17 +855,33 @@ export async function startSession(
 
     // A consulta da versão vai à internet e pode travar; 5s no máximo.
     // Se o WhatsApp já tiver recusado a versão de lá, vai direto na embutida.
+    //
+    // 01/12/2026: o WhatsApp passou a recusar (código 405, sem QR) a versão
+    // que a biblioteca anuncia (2.3000.1043857760) e a equipe inteira caiu
+    // às 21h. fetchLatestBaileysVersion só lê um número fixo do repositório da
+    // biblioteca; a versão VIVA vem do próprio site do WhatsApp Web
+    // (fetchLatestWaWebVersion). Primeiro a viva; se não vier, a do
+    // repositório; por último a embutida.
     let version: number[] | undefined;
     if (!s.usarVersaoEmbutida) {
+      const comLimite = <T,>(p: Promise<T>) =>
+        Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
       try {
-        const resultado = await Promise.race([
-          B.fetchLatestBaileysVersion(),
-          new Promise<null>((r) => setTimeout(() => r(null), 5000)),
-        ]);
-        version = (resultado as any)?.version;
-        if (!version) console.warn("[whatsapp] versão não veio a tempo; usando a embutida");
+        const viva = B.fetchLatestWaWebVersion ? ((await comLimite(B.fetchLatestWaWebVersion())) as any) : null;
+        // Quando o site não responde, a função devolve a constante com
+        // isLatest: false — essa não serve como "viva".
+        if (viva?.isLatest && viva.version) version = viva.version;
       } catch {
         version = undefined;
+      }
+      if (!version) {
+        try {
+          const resultado = await comLimite(B.fetchLatestBaileysVersion());
+          version = (resultado as any)?.version;
+          if (!version) console.warn("[whatsapp] versão não veio a tempo; usando a embutida");
+        } catch {
+          version = undefined;
+        }
       }
     }
     anotar(`abrindo conexão (versão ${version ? version.join(".") : "embutida"}, modo ${s.modoSimples ? "simples" : "completo"})`);
