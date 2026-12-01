@@ -11,6 +11,7 @@ import {
   type LinkUtil,
 } from "@/lib/supabase/links";
 import { Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 /**
  * O gestor cadastra, edita e apaga os links da loja (Gestor → Configurações).
@@ -55,7 +56,7 @@ export function LinksGestor({ empresa, links, aoMudar }: { empresa: string; link
   }
 
   async function apagar(l: LinkUtil) {
-    if (!window.confirm(`Apagar "${l.titulo}"? Ele some da Área do Vendedor e do WhatsApp.`)) return;
+    if (!await confirmar(`Apagar "${l.titulo}"? Ele some da Área do Vendedor e do WhatsApp.`)) return;
     try {
       await apagarLink(l.id);
       aoMudar();

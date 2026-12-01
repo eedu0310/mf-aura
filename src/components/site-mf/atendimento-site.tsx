@@ -12,6 +12,7 @@ import { EditarContato } from "./editar-contato";
 import { usarMeuAcesso } from "@/lib/usar-permissoes";
 import { Pencil, Trash2 } from "lucide-react";
 import { Alerta, EstadoVazio, Segmentado, Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Envio {
   id: string;
@@ -197,7 +198,7 @@ export function AtendimentoSite() {
 
   /** Lixeira do cartão: tira o contato do Site MF (spam, teste, repetido). */
   async function excluir(e: { id: string; nome: string | null }) {
-    if (!confirm(`Excluir ${e.nome || "este contato"}? Sai do Site MF, a conversa do chat é apagada e o lead também, se ainda não foi atendido. Não dá para desfazer.`)) return;
+    if (!await confirmar(`Excluir ${e.nome || "este contato"}? Sai do Site MF, a conversa do chat é apagada e o lead também, se ainda não foi atendido. Não dá para desfazer.`)) return;
     setOcupado(true);
     try {
       const r = await fetch("/api/site/atendimento", {

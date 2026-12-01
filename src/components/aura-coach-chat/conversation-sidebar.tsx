@@ -3,6 +3,7 @@
 import { Plus, MessageSquare, Trash2 } from "lucide-react";
 import type { ConversaSalva } from "@/lib/supabase/coach-messages";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 export function ConversationSidebar({
   conversas,
@@ -55,9 +56,9 @@ export function ConversationSidebar({
                   </button>
                   <button
                     type="button"
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
-                      if (confirm("Apagar esta conversa?")) onApagar(c.id);
+                      if (await confirmar("Apagar esta conversa?")) onApagar(c.id);
                     }}
                     aria-label="Apagar conversa"
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-aura-graphite-soft opacity-0 hover:text-aura-danger group-hover:opacity-100"

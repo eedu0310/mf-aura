@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ExternalLink, GitPullRequest, Loader2, Plug, RotateCcw, Send, Wrench, X } from "lucide-react";
 import { Alerta, Card, CardHeader, classeBotao, Selo, type Tom } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Pedido {
   id: string;
@@ -128,7 +129,7 @@ export function AgenteProgramador() {
   }
 
   async function decidir(id: string, acao: "aprovar" | "recusar" | "desfazer") {
-    if (acao === "desfazer" && !window.confirm("Desfazer esta correção? O sistema volta ao código de antes em cerca de 25 minutos.")) return;
+    if (acao === "desfazer" && !await confirmar("Desfazer esta correção? O sistema volta ao código de antes em cerca de 25 minutos.")) return;
     setAgindo(id + acao);
     setAviso(null);
     try {

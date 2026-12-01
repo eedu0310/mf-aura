@@ -10,6 +10,7 @@ import { calcularProximaMelhorAcao } from "@/lib/aura-prioridades";
 import { useAppData } from "@/lib/app-data-context";
 import { ehPerda, etapasVisiveis } from "@/lib/funil";
 import { pedirLaudoDoFechamento } from "@/lib/aura/pedir-laudo";
+import { confirmar } from "@/lib/dialogo";
 
 
 function formatarMoeda(valor: number) {
@@ -117,8 +118,8 @@ export function OpportunityCard({
               </button>
             )}
             <button
-              onClick={() => {
-                if (confirm(`Deletar oportunidade de ${oportunidade.cliente}?`)) {
+              onClick={async () => {
+                if (await confirmar(`Deletar oportunidade de ${oportunidade.cliente}?`)) {
                   onDeletar(oportunidade.id);
                 }
               }}

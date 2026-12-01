@@ -13,6 +13,7 @@ import type { Venda, Oportunidade } from "@/lib/types";
 import { ehGanho } from "@/lib/funil";
 import { NOMES_EMPRESAS } from "@/lib/companies";
 import { EstadoVazio, PageContainer, PageHeader, Segmentado, StatCard, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 function formatarMoeda(valor: number) {
   return new Intl.NumberFormat("pt-BR", {
@@ -149,7 +150,7 @@ export function VendasView() {
 
   /** Corrige um lançamento errado: só o dono da venda ou o gestor conseguem. */
   async function excluirVenda(venda: (typeof vendasFiltradas)[number]) {
-    if (!window.confirm(`Excluir a venda de ${venda.cliente}? Ela sai dos totais e do ranking.`)) return;
+    if (!await confirmar(`Excluir a venda de ${venda.cliente}? Ela sai dos totais e do ranking.`)) return;
     setExcluindo(venda.id);
     try {
       await deleteVenda(venda.id);

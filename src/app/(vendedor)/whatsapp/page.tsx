@@ -43,6 +43,7 @@ import {
   type WaMessage,
   type WaState,
 } from "@/components/whatsapp-web/types";
+import { confirmar } from "@/lib/dialogo";
 
 type Filtro = "tudo" | "nao_lidas" | "leads" | "alertas";
 
@@ -274,7 +275,7 @@ export default function WhatsAppPage() {
 
   async function desconectar() {
     setMenuAberto(false);
-    if (!window.confirm("Desconectar o WhatsApp deste computador?")) return;
+    if (!await confirmar("Desconectar o WhatsApp deste computador?")) return;
     setBusy(true);
     try {
       await postJson({ action: "logout" });
@@ -299,7 +300,7 @@ export default function WhatsAppPage() {
    * de quem JÁ está conectado.
    */
   async function parearDeNovo() {
-    if (!window.confirm("Apagar a conexão salva e ler um QR code novo?\n\nVocê vai precisar do celular em mãos.")) return;
+    if (!await confirmar("Apagar a conexão salva e ler um QR code novo?\n\nVocê vai precisar do celular em mãos.")) return;
     setBusy(true);
     setLoadError(null);
     try {

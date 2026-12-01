@@ -10,6 +10,7 @@ import { useUserProfile } from "@/lib/user-profile-context";
 import type { Relacionamento, CategoriaRelacionamento, TemperaturaRelacionamento } from "@/lib/types";
 import { formatarTelefone } from "@/lib/format-phone";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 /**
  * O carimbo que o Supervisor gravava em todo contato criado por ele.
@@ -98,7 +99,7 @@ export function RelacionamentoDetailsModal({
   }
 
   async function excluir() {
-    if (!confirm("Tem certeza que deseja excluir este relacionamento?")) return;
+    if (!await confirmar("Tem certeza que deseja excluir este relacionamento?")) return;
     setDeletando(true);
     try {
       await deleteRelacionamento(relacionamento.id);

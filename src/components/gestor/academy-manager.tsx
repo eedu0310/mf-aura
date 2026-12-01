@@ -5,6 +5,7 @@ import { GraduationCap, Plus, Trash2, ExternalLink } from "lucide-react";
 import { listarTreinamentos, criarTreinamento, apagarTreinamento, type Treinamento } from "@/lib/supabase/academy";
 import { useUserProfile } from "@/lib/user-profile-context";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 export function AcademyManager() {
   const { profile } = useUserProfile();
@@ -46,7 +47,7 @@ export function AcademyManager() {
   }
 
   async function excluir(id: string) {
-    if (!confirm("Remover este treinamento? Ele some da Academy de todos os vendedores.")) return;
+    if (!await confirmar("Remover este treinamento? Ele some da Academy de todos os vendedores.")) return;
     setTreinamentos((prev) => prev.filter((t) => t.id !== id));
     await apagarTreinamento(id);
   }

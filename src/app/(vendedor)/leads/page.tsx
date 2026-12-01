@@ -19,6 +19,7 @@ import { donoDoLead, SEM_VENDEDOR } from "@/lib/leads/atendimento";
 import { RelatorioAtendimento } from "@/components/leads/relatorio-atendimento";
 import { EstadoVazio, PageContainer, PageHeader, Segmentado, classeBotao } from "@/components/ui";
 import { RecadoDoLead } from "@/components/leads/recado-do-lead";
+import { confirmar, perguntar } from "@/lib/dialogo";
 
 const STATUS_LABEL: Record<StatusLead, string> = {
   aguardando_sdr: "Aguardando distribuição",
@@ -116,7 +117,7 @@ export default function LeadsPage() {
   }
 
   async function perder(lead: Lead) {
-    const motivo = prompt(`Por que "${lead.nome || lead.telefone}" foi perdido?`, "");
+    const motivo = await perguntar(`Por que "${lead.nome || lead.telefone}" foi perdido?`, "");
     if (motivo === null) return;
     const anterior = lead.status;
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status: "perdido", motivoPerda: motivo } : l)));
@@ -137,7 +138,7 @@ export default function LeadsPage() {
   }
 
   async function excluir(lead: Lead) {
-    if (!window.confirm(`Excluir o lead ${lead.nome || lead.telefone}? Ele sai da sua lista; o gestor ainda consegue ver na lixeira.`)) return;
+    if (!await confirmar(`Excluir o lead ${lead.nome || lead.telefone}? Ele sai da sua lista; o gestor ainda consegue ver na lixeira.`)) return;
     try {
       await excluirLead(lead.id);
       setLeads((prev) => prev.filter((item) => item.id !== lead.id));

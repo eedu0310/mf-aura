@@ -9,6 +9,7 @@ import {
   type PerguntaQualificacao,
 } from "@/lib/supabase/perguntas-qualificacao";
 import { useUserProfile } from "@/lib/user-profile-context";
+import { confirmar } from "@/lib/dialogo";
 
 export function PerguntasQualificacaoManager() {
   const { profile } = useUserProfile();
@@ -36,7 +37,7 @@ export function PerguntasQualificacaoManager() {
   }
 
   async function excluir(id: string) {
-    if (!confirm("Remover essa pergunta do fluxo de qualificação?")) return;
+    if (!await confirmar("Remover essa pergunta do fluxo de qualificação?")) return;
     setPerguntas((prev) => prev.filter((p) => p.id !== id));
     await apagarPerguntaQualificacao(id);
   }

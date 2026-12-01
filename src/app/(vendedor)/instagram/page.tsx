@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { ComposerInstagram } from "@/components/instagram/composer-instagram";
 import { Alerta, EstadoVazio, PageContainer, PageHeader, Segmentado, Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 /**
  * O Instagram da loja, dentro do AURA.
@@ -672,7 +673,7 @@ function ComentarioItem({
   }
 
   async function apagar() {
-    if (!window.confirm("Apagar este comentário do Instagram? Não tem como desfazer.")) return;
+    if (!await confirmar("Apagar este comentário do Instagram? Não tem como desfazer.")) return;
     setOcupado(true);
     await onAcao({ acao: "apagar_comentario", comentario: c.comentario_id }, "Não consegui apagar.");
     setOcupado(false);

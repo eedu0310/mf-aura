@@ -5,6 +5,7 @@ import { Medal, Plus, Trash2 } from "lucide-react";
 import { listarNiveis, criarNivel, apagarNivel, type NivelPerformance } from "@/lib/supabase/niveis";
 import { useUserProfile } from "@/lib/user-profile-context";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 function formatarMoeda(valor: number) {
   return new Intl.NumberFormat("pt-BR", {
@@ -53,7 +54,7 @@ export function NiveisManager() {
   }
 
   async function excluir(id: string) {
-    if (!confirm("Remover este nível?")) return;
+    if (!await confirmar("Remover este nível?")) return;
     setNiveis((prev) => prev.filter((n) => n.id !== id));
     await apagarNivel(id);
   }

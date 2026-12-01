@@ -7,6 +7,7 @@ import type { MembroEquipe } from "@/lib/supabase/team";
 import { MetasVendedorModal } from "./metas-vendedor-modal";
 import { useAppData } from "@/lib/app-data-context";
 import { computeDnaScore } from "@/lib/compute-dna-score";
+import { confirmar } from "@/lib/dialogo";
 
 const ICONE_TENDENCIA = {
   subiu: <TrendingUp size={14} className="text-aura-success" />,
@@ -66,7 +67,7 @@ export function TeamRoster({ equipe }: { equipe: MembroEquipe[] }) {
       ? `Reativar ${m.nome}? Ele volta a conseguir logar e entrar na distribuição de leads.`
       : `Desativar ${m.nome}? Ele não vai mais conseguir logar, e para de entrar na distribuição de leads. O histórico de vendas e atividades dele continua intacto.`;
 
-    if (!confirm(confirmMsg)) return;
+    if (!await confirmar(confirmMsg)) return;
 
     setProcessando(m.id);
     try {

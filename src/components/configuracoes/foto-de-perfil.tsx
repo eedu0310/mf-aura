@@ -5,6 +5,7 @@ import { Camera, Loader2, Trash2 } from "lucide-react";
 import { useUserProfile } from "@/lib/user-profile-context";
 import { AvatarUsuario } from "@/components/avatar-usuario";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 /** Recorta o quadrado do meio e reduz para 400 px: foto leve e sempre redonda certinha. */
 async function prepararFoto(arquivo: File): Promise<Blob> {
@@ -61,7 +62,7 @@ export function FotoDePerfil() {
 
   async function tirar() {
     // Apaga o arquivo no servidor: um toque sem querer não pode custar a foto.
-    if (!window.confirm("Tirar sua foto de perfil? Você pode enviar outra depois.")) return;
+    if (!await confirmar("Tirar sua foto de perfil? Você pode enviar outra depois.")) return;
     setOcupado(true);
     setErro(null);
     try {

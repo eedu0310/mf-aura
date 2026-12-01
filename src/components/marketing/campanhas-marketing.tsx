@@ -16,6 +16,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LeadsPorVendedor } from "@/components/marketing/leads-por-vendedor";
 import { STATUS_CAMPANHA, dataCurta, moeda } from "@/components/marketing/rotulos";
 import { Botao, Card, CardHeader, EstadoVazio, Segmentado, Selo, StatCard } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 type FiltroStatus = "todas" | StatusCampanha;
 
@@ -125,7 +126,7 @@ export function CampanhasMarketing() {
   }
 
   async function excluir(id: string) {
-    if (!confirm("Excluir essa campanha?")) return;
+    if (!await confirmar("Excluir essa campanha?")) return;
     if (!(await apagarCampanha(id))) window.alert("Não consegui excluir a campanha. Tente de novo.");
     void carregar();
   }

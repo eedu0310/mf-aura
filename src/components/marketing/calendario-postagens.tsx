@@ -27,6 +27,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Botao, Card, CardHeader, EstadoVazio, Segmentado, Selo, StatCard, classeBotao } from "@/components/ui";
 import { diaEmSaoPaulo } from "@/lib/fuso";
 import { STATUS_POSTAGEM, dataCurta } from "@/components/marketing/rotulos";
+import { confirmar, perguntar } from "@/lib/dialogo";
 
 const DIAS_SEMANA = [
   { curto: "D", longo: "Dom" },
@@ -308,18 +309,18 @@ export function CalendarioPostagens() {
   }
 
   async function pedirAjuste(p: PostagemMarketing) {
-    const feedback = prompt("O que precisa ajustar nessa postagem?");
+    const feedback = await perguntar("O que precisa ajustar nessa postagem?");
     if (!feedback) return;
     await atualizar(p, { status: "planejado", feedbackGestor: feedback });
   }
 
   async function rejeitar(p: PostagemMarketing) {
-    if (!confirm(`Rejeitar a postagem "${p.titulo}"?`)) return;
+    if (!await confirmar(`Rejeitar a postagem "${p.titulo}"?`)) return;
     await atualizar(p, { status: "rejeitado" });
   }
 
   async function excluir(id: string) {
-    if (!confirm("Excluir essa postagem?")) return;
+    if (!await confirmar("Excluir essa postagem?")) return;
     if (!(await apagarPostagem(id))) window.alert("Não consegui excluir a postagem. Tente de novo.");
     void carregar();
   }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Trash2, X } from "lucide-react";
+import { confirmar } from "@/lib/dialogo";
 
 export interface ContatoEditavel {
   id: string;
@@ -88,8 +89,8 @@ export function EditarContato({
             <button
               type="button"
               disabled={ocupado}
-              onClick={() => {
-                if (confirm("Excluir este contato? Ele sai do Atendimento, a conversa do chat é apagada e o lead também, se ainda não foi atendido. Não dá para desfazer.")) {
+              onClick={async () => {
+                if (await confirmar("Excluir este contato? Ele sai do Atendimento, a conversa do chat é apagada e o lead também, se ainda não foi atendido. Não dá para desfazer.")) {
                   void enviar({ acao: "excluir" });
                 }
               }}

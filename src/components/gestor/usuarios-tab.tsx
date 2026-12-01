@@ -22,6 +22,7 @@ import {
   type CarteiraMovida,
 } from "@/components/gestor/transferir-carteira-card";
 import { Alerta, Card, CardHeader, EstadoVazio, Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Usuario {
   id: string;
@@ -215,7 +216,7 @@ export function UsuariosTab() {
    */
   async function redefinirSenha(usuario: Usuario) {
     if (
-      !confirm(
+      !await confirmar(
         `Gerar uma senha nova para ${usuario.nome}?\n\nA senha atual para de funcionar na hora, e a nova aparece aqui uma vez só.`,
       )
     )
@@ -238,7 +239,7 @@ export function UsuariosTab() {
   }
 
   async function restaurar(usuario: Usuario) {
-    if (!confirm(`Trazer ${usuario.nome} de volta para a equipe?`)) return;
+    if (!await confirmar(`Trazer ${usuario.nome} de volta para a equipe?`)) return;
     setErroForm(null);
     setSenhaNova(null);
     try {

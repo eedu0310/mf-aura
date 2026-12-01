@@ -15,6 +15,7 @@ import { AtualizadorDeVersao } from "@/components/atualizador-de-versao";
 import { VigiaChatSite } from "@/components/site-mf/vigia-chat-site";
 import { SCRIPT_DO_TEMA } from "@/lib/tema-script";
 import { AparenciaDoSistema } from "@/components/aparencia-do-sistema";
+import { CaixaDeDialogo } from "@/components/shared/caixa-de-dialogo";
 
 /**
  * O endereço do sistema. Sem ele, as imagens de compartilhamento viajam com
@@ -191,6 +192,8 @@ export default function RootLayout({
         <PwaRegister />
         <AparenciaDoSistema />
         <AtualizadorDeVersao />
+        {/* Avisos e confirmações no visual da AURA (no lugar das janelas do navegador). */}
+        <CaixaDeDialogo />
         <UserProfileProvider>
           <AppDataProvider>{children}</AppDataProvider>
           {/* Chat do site da MF: aviso de mensagem nova. Só age para a equipe da MF. */}

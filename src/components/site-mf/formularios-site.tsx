@@ -16,6 +16,7 @@ import {
 } from "@/lib/site-mf/tipos";
 import { FormularioPublico } from "./formulario-publico";
 import { UploadArquivo } from "./upload-arquivo";
+import { confirmar } from "@/lib/dialogo";
 
 const entrada = "aura-input font-normal";
 
@@ -208,7 +209,7 @@ function EditorFormulario({ inicial, onVoltar }: { inicial: Formulario; onVoltar
 
   async function apagar() {
     if (!f.id) return onVoltar();
-    if (!confirm(`Apagar o formulário "${f.nome}"? As LPs que usam ele ficam sem formulário. Os leads que já chegaram continuam.`)) return;
+    if (!await confirmar(`Apagar o formulário "${f.nome}"? As LPs que usam ele ficam sem formulário. Os leads que já chegaram continuam.`)) return;
     const sb = getSupabaseBrowserClient();
     if (!sb) return setErro("Banco de dados não configurado neste navegador.");
     // Antes voltava para a lista mesmo com o banco recusando: o formulário

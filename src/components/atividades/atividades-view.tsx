@@ -5,6 +5,7 @@ import { Calendar, Check, Plus, Search, Trash2 } from "lucide-react";
 import { useAppData } from "@/lib/app-data-context";
 import { NovaAtividadeModal } from "./nova-atividade-modal";
 import type { Atividade, TipoAtividade } from "@/lib/types";
+import { confirmar } from "@/lib/dialogo";
 
 const TIPOS_ATIVIDADE: TipoAtividade[] = [
   "Ligação",
@@ -303,7 +304,7 @@ export function AtividadesView() {
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!window.confirm("Excluir esta atividade permanentemente?")) return;
+                        if (!await confirmar("Excluir esta atividade permanentemente?")) return;
                         try {
                           await deleteAtividade(atividade.id);
                         } catch (erro) {

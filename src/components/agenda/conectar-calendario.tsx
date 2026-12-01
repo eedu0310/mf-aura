@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Check, Copy, Loader2, RefreshCw, Smartphone } from "lucide-react";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 /**
  * Liga a agenda do CRM ao calendário do celular.
@@ -52,7 +53,7 @@ export function ConectarCalendario() {
   }
 
   async function gerarNovo() {
-    if (!window.confirm("Gerar um endereço novo? O calendário que você já conectou no celular vai parar de atualizar e precisará ser conectado de novo.")) {
+    if (!await confirmar("Gerar um endereço novo? O calendário que você já conectou no celular vai parar de atualizar e precisará ser conectado de novo.")) {
       return;
     }
     setTrocando(true);

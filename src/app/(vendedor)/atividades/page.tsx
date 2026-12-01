@@ -18,6 +18,7 @@ import { PageContainer, PageHeader, Selo, Segmentado, EstadoVazio, type Tom } fr
 import { useUserProfile } from "@/lib/user-profile-context";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Atividade, TipoAtividade } from "@/lib/types";
+import { confirmar } from "@/lib/dialogo";
 
 const TIPOS_ATIVIDADE: TipoAtividade[] = [
   "Visita",
@@ -72,7 +73,7 @@ export default function AtividadesPage() {
 
   /** Remove uma atividade lançada por engano. */
   async function excluirAtividade(id: string, titulo: string) {
-    if (!window.confirm(`Excluir "${titulo}"? Ela sai do seu histórico e das contagens.`)) return;
+    if (!await confirmar(`Excluir "${titulo}"? Ela sai do seu histórico e das contagens.`)) return;
     setExcluindo(id);
     try {
       await deleteAtividade(id);

@@ -5,6 +5,7 @@ import { ArrowLeft, Edit2, Trash2 } from "lucide-react";
 import { useAppData } from "@/lib/app-data-context";
 import { DuplaPanel } from "@/components/atendimento/dupla-panel";
 import type { Relacionamento } from "@/lib/types";
+import { confirmar } from "@/lib/dialogo";
 
 interface RelationshipDetailProps {
   relacionamento: Relacionamento;
@@ -28,8 +29,8 @@ export function RelationshipDetail({
     return Math.floor(diferenca / (1000 * 60 * 60 * 24));
   }
 
-  function excluir() {
-    if (confirm(`Deletar relacionamento de ${r.nome}?`)) {
+  async function excluir() {
+    if (await confirmar(`Deletar relacionamento de ${r.nome}?`)) {
       deleteRelacionamento(r.id);
       onVoltar();
     }

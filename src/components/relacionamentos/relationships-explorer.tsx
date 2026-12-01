@@ -17,6 +17,7 @@ import {
   passaNoFiltroAtencao,
   type FiltroAtencao,
 } from "@/lib/relacionamento-atencao";
+import { confirmar } from "@/lib/dialogo";
 
 export function RelationshipsExplorer() {
   const { relacionamentos, deleteRelacionamento, nomesPorOwnerId } = useAppData();
@@ -28,7 +29,7 @@ export function RelationshipsExplorer() {
   const [selectedRelacionamento, setSelectedRelacionamento] = useState<Relacionamento | null>(null);
 
   async function excluirRelacionamento(id: string, nome: string) {
-    if (!window.confirm(`Excluir o relacionamento de ${nome}? Esta ação não pode ser desfeita.`)) return;
+    if (!await confirmar(`Excluir o relacionamento de ${nome}? Esta ação não pode ser desfeita.`)) return;
     try {
       await deleteRelacionamento(id);
     } catch (error) {

@@ -17,6 +17,7 @@ import {
 } from "@/lib/site-mf/tipos";
 import { PaginaPublica } from "./pagina-publica";
 import { UploadArquivo } from "./upload-arquivo";
+import { confirmar } from "@/lib/dialogo";
 
 const entrada = "aura-input font-normal";
 
@@ -265,7 +266,7 @@ function EditorPagina({ inicial, formularios, onVoltar }: { inicial: Pagina; for
 
   async function apagar() {
     if (!p.id) return onVoltar();
-    if (!confirm(`Apagar a página "${p.titulo}"? O endereço dela deixa de funcionar.`)) return;
+    if (!await confirmar(`Apagar a página "${p.titulo}"? O endereço dela deixa de funcionar.`)) return;
     const sb = getSupabaseBrowserClient();
     if (!sb) return setErro("Banco de dados não configurado neste navegador.");
     // Antes voltava para a lista mesmo com o banco recusando: a página

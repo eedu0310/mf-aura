@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Alerta, EstadoVazio, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Material {
   id: string;
@@ -124,7 +125,7 @@ export function MateriaisAura({ loja }: { loja?: string }) {
   }
 
   async function remover(m: Material) {
-    if (!window.confirm(`Excluir "${m.titulo}"? A AURA deixa de usar este material.`)) return;
+    if (!await confirmar(`Excluir "${m.titulo}"? A AURA deixa de usar este material.`)) return;
     await fetch(`/api/aura/materiais?id=${m.id}`, { method: "DELETE" });
     carregar();
   }

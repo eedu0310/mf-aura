@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Alerta, EstadoVazio, Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Item {
   id: string;
@@ -92,7 +93,7 @@ export function LeadsExcluidosTab() {
   }, [itens]);
 
   async function restaurar(item: Item) {
-    if (!window.confirm(`Restaurar o lead ${item.nome || item.telefone}? Ele volta para a lista de leads como estava.`)) return;
+    if (!await confirmar(`Restaurar o lead ${item.nome || item.telefone}? Ele volta para a lista de leads como estava.`)) return;
     setRestaurando(item.id);
     try {
       const r = await fetch("/api/gestor/leads-excluidos", {

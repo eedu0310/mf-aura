@@ -5,6 +5,7 @@ import { TrendingUp } from "lucide-react";
 import { classeBotao } from "@/components/ui";
 import { CampoMoeda } from "@/components/shared/campo-moeda";
 import { digitosParaNumero, formatarReais } from "@/lib/formato/moeda";
+import { confirmar } from "@/lib/dialogo";
 
 interface MetaDoMesCardProps {
   valor: number | null;
@@ -32,7 +33,7 @@ export function MetaDoMesCard({ valor, atingido, onDefinir }: MetaDoMesCardProps
      * o que tinha acabado de escrever.
      */
     if (numero < 1000 || numero >= 1_000_000) {
-      const certeza = confirm(
+      const certeza = await confirmar(
         `Confirmar a meta de ${formatarReais(numero)}?\n\n` +
           (numero < 1000
             ? "Esse valor é menor que mil reais. Se você quis dizer mil, digite 1000; se quis duzentos mil, digite 200000."

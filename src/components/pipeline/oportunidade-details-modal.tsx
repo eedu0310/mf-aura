@@ -16,6 +16,7 @@ import {
 import { useUserProfile } from "@/lib/user-profile-context";
 import type { Oportunidade, Etapa, Probabilidade } from "@/lib/types";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 const PROBABILIDADES: Probabilidade[] = ["Baixa", "Média", "Alta"];
 
@@ -84,7 +85,7 @@ export function OportunidadeDetailsModal({
   }
 
   async function excluir() {
-    if (!confirm("Tem certeza que deseja excluir esta oportunidade?")) return;
+    if (!await confirmar("Tem certeza que deseja excluir esta oportunidade?")) return;
     setDeletando(true);
     try {
       await deleteOportunidade(oportunidade.id);
@@ -143,7 +144,7 @@ export function OportunidadeDetailsModal({
   }
 
   async function excluirOrcamento(anexo: OrcamentoAnexo) {
-    if (!window.confirm(`Remover o orçamento ${anexo.versao} (${anexo.nome})?`)) return;
+    if (!await confirmar(`Remover o orçamento ${anexo.versao} (${anexo.nome})?`)) return;
     setErroOrcamento(null);
     try {
       await removerOrcamento(anexo);

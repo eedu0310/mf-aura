@@ -38,6 +38,7 @@ import {
   etapasVisiveis,
   type EtapaFunil,
 } from "@/lib/funil";
+import { confirmar, perguntar } from "@/lib/dialogo";
 
 interface PipelineBoardProps {}
 
@@ -421,7 +422,7 @@ export function PipelineBoard({}: PipelineBoardProps) {
     }
 
     if (!opp.valor && pedeValor(novaEtapa)) {
-      const digitado = window.prompt(
+      const digitado = await perguntar(
         `Qual o valor estimado do negócio de ${opp.cliente}? (em reais, só números)\nA partir de ${novaEtapa} o valor entra na previsão do mês.`,
         "",
       );
@@ -442,7 +443,7 @@ export function PipelineBoard({}: PipelineBoardProps) {
 
     if (
       ehGanho(novaEtapa, funil) &&
-      !window.confirm("Confirmar o fechamento desta oportunidade? Ela será registrada nas vendas do mês.")
+      !await confirmar("Confirmar o fechamento desta oportunidade? Ela será registrada nas vendas do mês.")
     ) return;
 
     /*

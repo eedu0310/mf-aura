@@ -24,6 +24,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Check, X, Pencil, GraduationCap, Loader2, Undo2, BadgeCheck } from "lucide-react";
 import { Alerta, Card, CardHeader, EstadoVazio, Segmentado, Selo, classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 interface Item {
   id: string;
@@ -344,8 +345,8 @@ export function AprendizadoCard() {
                     {podeDecidir && <button
                       type="button"
                       disabled={ocupado === item.id}
-                      onClick={() => {
-                        if (confirm("Tirar este aprendizado de uso? Ele não volta a ser sugerido.")) void decidir(item, "recusar");
+                      onClick={async () => {
+                        if (await confirmar("Tirar este aprendizado de uso? Ele não volta a ser sugerido.")) void decidir(item, "recusar");
                       }}
                       className={classeBotao("perigo-suave", "sm", "ml-auto")}
                     >

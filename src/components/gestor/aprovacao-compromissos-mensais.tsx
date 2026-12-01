@@ -22,6 +22,7 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatarReais } from "@/lib/formato/moeda";
 import { Alerta, CardHeader, Selo, classeBotao, type Tom } from "@/components/ui";
+import { confirmar, perguntar } from "@/lib/dialogo";
 
 const ROTULO_STATUS: Record<string, { texto: string; tom: Tom }> = {
   rascunho: { texto: "Rascunho (não enviada)", tom: "neutro" },
@@ -268,8 +269,8 @@ export function AprovacaoCompromissosMensais() {
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            const motivo = prompt("O que precisa ser ajustado na meta?");
+                          onClick={async () => {
+                            const motivo = await perguntar("O que precisa ser ajustado na meta?");
                             if (!motivo || !motivo.trim()) return;
                             void executar(comp.id, async () => {
                               await rejeitarCompromisso(comp.id, motivo.trim());
@@ -284,13 +285,13 @@ export function AprovacaoCompromissosMensais() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            const confirmado = confirm(
+                          onClick={async () => {
+                            const confirmado = await confirmar(
                               `Excluir a meta de ${linha.vendedorNome} de ${rotuloDoMes(comp.mes)}?\n\n` +
                                 "A meta é apagada e o vendedor recebe uma notificação para preencher de novo. Não tem como desfazer.",
                             );
                             if (!confirmado) return;
-                            const motivo = prompt("Motivo (vai no aviso para o vendedor, pode deixar vazio):");
+                            const motivo = await perguntar("Motivo (vai no aviso para o vendedor, pode deixar vazio):");
                             void executar(comp.id, async () => {
                               const r = await removerCompromisso(comp.id, motivo?.trim() || undefined);
                               return r.avisoFalhou;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Loader2, MapPin, MessageCircle, Pencil, Sparkles, Trash2, UserCheck, X } from "lucide-react";
 import { EMPRESAS } from "@/lib/companies";
 import { EMPRESA_DO_SITE } from "@/lib/site-mf/tipos";
+import { confirmar as confirmarNaTela } from "@/lib/dialogo";
 
 export interface EnvioCliente {
   id: string;
@@ -150,7 +151,7 @@ function DetalheCliente({ envio, onFechar, onMudou, onEditar }: { envio: EnvioCl
   }, [empresa]);
 
   async function fazer(corpo: Record<string, unknown>, confirmar?: string) {
-    if (confirmar && !confirm(confirmar)) return;
+    if (confirmar && !await confirmarNaTela(confirmar)) return;
     setOcupado(true);
     setErro(null);
     try {

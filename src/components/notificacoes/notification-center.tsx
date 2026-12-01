@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, X, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
 import { listarNotificacoes, marcarComoLida, deletarNotificacao, limparNotificacoes, type Notificacao } from "@/lib/supabase/notificacoes";
+import { confirmar } from "@/lib/dialogo";
 
 const ICONS: Record<string, React.ReactNode> = {
   compromisso: <AlertCircle size={16} className="text-aura-petrol-600" />,
@@ -54,7 +55,7 @@ export function NotificationCenter() {
   }
 
   async function handleLimpar() {
-    if (confirm("Limpar todas as notificações lidas?")) {
+    if (await confirmar("Limpar todas as notificações lidas?")) {
       setCarregando(true);
       await limparNotificacoes();
       await carregar();

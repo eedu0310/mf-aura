@@ -5,6 +5,7 @@ import { HelpCircle, Plus, Trash2 } from "lucide-react";
 import { listarFaq, criarFaq, apagarFaq, type Faq } from "@/lib/supabase/faq";
 import { useUserProfile } from "@/lib/user-profile-context";
 import { classeBotao } from "@/components/ui";
+import { confirmar } from "@/lib/dialogo";
 
 export function FaqManager() {
   const { profile } = useUserProfile();
@@ -44,7 +45,7 @@ export function FaqManager() {
   }
 
   async function excluir(id: string) {
-    if (!confirm("Remover esta pergunta do FAQ?")) return;
+    if (!await confirmar("Remover esta pergunta do FAQ?")) return;
     setFaqs((prev) => prev.filter((f) => f.id !== id));
     await apagarFaq(id);
   }
