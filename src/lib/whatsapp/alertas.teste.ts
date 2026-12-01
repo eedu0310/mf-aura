@@ -2,7 +2,7 @@
  * Quem sai dos alertas de lead do WhatsApp (Elton, 27/11/2026: "mesmo
  * colocando lead frio não sai dos leads em alerta").
  */
-import { ficaForaDosAlertas, retornoAgendado, filtrarPeloRetorno } from "./stage-rules";
+import { ficaForaDosAlertas, retornoAgendado, filtrarPeloRetorno, filtrarPeloVeredito, ehCortesia, calcularAlertas } from "./stage-rules";
 import { FUNIL_PADRAO, type EtapaFunil } from "@/lib/funil";
 
 let passou = 0;
@@ -49,6 +49,33 @@ conferir("coluna de frios renomeada continua saindo", ficaForaDosAlertas({ natur
   conferir("retorno marcado: some o aguardando de antes do contato registrado", filtrarPeloRetorno([aguardandoAntigo], marcouJaneiro, agora), []);
   conferir("retorno marcado: cliente escreveu DEPOIS, continua cobrando", filtrarPeloRetorno([aguardandoNovo], marcouJaneiro, agora).length, 1);
   conferir("data passou: os alertas voltam", filtrarPeloRetorno([followUp, aguardandoAntigo], dataPassou, agora).length, 2);
+}
+
+// ---- veredito da IA e despedidas (01/12/2026)
+{
+  const agora = Date.parse("2026-12-01T13:00:00Z");
+  const analisado = new Date(agora - 2 * 3600e3).toISOString();
+  const antigo = { tipo: "sem_resposta" as const, nivel: "critico" as const, texto: "aguardando", desde: agora - 5 * 3600e3 };
+  const novo = { tipo: "sem_resposta" as const, nivel: "alto" as const, texto: "aguardando", desde: agora - 3600e3 };
+  conferir("IA disse que não precisa: some o que ela já leu", filtrarPeloVeredito([antigo], { precisaResposta: false, analisadoEm: analisado }), []);
+  conferir("IA disse que não precisa: mensagem nova depois continua cobrando", filtrarPeloVeredito([antigo, novo], { precisaResposta: false, analisadoEm: analisado }).length, 1);
+  conferir("IA disse que precisa: tudo fica", filtrarPeloVeredito([antigo], { precisaResposta: true, analisadoEm: analisado }).length, 1);
+  conferir("sem veredito: tudo fica", filtrarPeloVeredito([antigo], { precisaResposta: null, analisadoEm: null }).length, 1);
+
+  for (const frase of ["Eu que agradeço", "Muito obrigada!", "ok", "Combinado 👍", "Até o ano que vem", "Obrigado pela atenção", "🙏", "valeu, abraço", "Feliz Natal!"]) {
+    conferir(`"${frase}" é despedida`, ehCortesia(frase), true);
+  }
+  for (const frase of ["Obrigado, mas qual o valor da Prime?", "ok, pode mandar o orçamento", "Quero fechar", "Qual o prazo de entrega?"]) {
+    conferir(`"${frase}" pede resposta`, ehCortesia(frase), false);
+  }
+
+  const m = (fromMe: boolean, text: string, minAtras: number) => ({ id: String(minAtras), fromMe, text, type: "text", timestamp: agora - minAtras * 60e3 });
+  const laurem = [m(true, "Combinado, te chamo em janeiro!", 120), m(false, "Eu que agradeço", 90)];
+  conferir("Laurem: 'Eu que agradeço' depois da vendedora não gera alerta", calcularAlertas(laurem, agora), []);
+  const pergunta = [m(true, "Segue o orçamento", 120), m(false, "Obrigado! E o prazo de entrega?", 90)];
+  conferir("despedida com pergunta continua cobrando", calcularAlertas(pergunta, agora).length, 1);
+  const primeira = [m(false, "ok", 90)];
+  conferir("'ok' como primeira mensagem do cliente (sem conversa antes) cobra", calcularAlertas(primeira, agora).length, 1);
 }
 
 if (falhas.length) {

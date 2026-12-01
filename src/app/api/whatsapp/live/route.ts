@@ -30,7 +30,7 @@ import {
   marcarLeadRespondidoPorTelefone,
   obterLead,
 } from "@/lib/whatsapp/supervisor";
-import { calcularAlertas, ficaForaDosAlertas, filtrarPeloRetorno } from "@/lib/whatsapp/stage-rules";
+import { calcularAlertas, ficaForaDosAlertas, filtrarPeloRetorno, filtrarPeloVeredito } from "@/lib/whatsapp/stage-rules";
 import { nomesDasEtapas, type Etapa } from "@/lib/funil";
 import { carregarFunil } from "@/lib/funil-servidor";
 import {
@@ -158,7 +158,8 @@ export async function GET(request: NextRequest) {
     const info = leads[c.id];
     if (info?.lead && !info.ignorado && !ficaForaDosAlertas(info, funil)) {
       // Retorno marcado pelo vendedor para o futuro: não cobra antes da data.
-      const a = filtrarPeloRetorno(calcularAlertas(getMessages(userId, c.id)), info.retorno);
+      // E o veredito do Supervisor: "esta conversa não pede ação" vale até chegar mensagem nova.
+      const a = filtrarPeloVeredito(filtrarPeloRetorno(calcularAlertas(getMessages(userId, c.id)), info.retorno), info.veredito);
       if (a.length) alertas[c.id] = a;
     }
   }

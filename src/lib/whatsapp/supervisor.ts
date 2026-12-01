@@ -38,9 +38,11 @@ import {
   detectarEtapa,
   ficaForaDosAlertas,
   filtrarPeloRetorno,
+  filtrarPeloVeredito,
   retornoAgendado,
   type Alerta,
   type RetornoDoVendedor,
+  type VereditoDaIa,
 } from "./stage-rules";
 import { transcricoesDaConversa } from "./transcrever";
 import {
@@ -274,6 +276,13 @@ interface AnaliseIa {
   sugestao_resposta: string;
   dicas: string[];
   alertas: string[];
+  /**
+   * O vendedor precisa fazer algo AGORA nesta conversa? (01/12/2026: alerta
+   * só quando a conversa pede.) false = encerrada com cortesia, retorno já
+   * combinado/agendado, bola com o cliente dentro do prazo… — sem alerta.
+   */
+  precisa_resposta: boolean;
+  motivo_sem_alerta: string | null;
 }
 
 /**
@@ -375,8 +384,10 @@ const FERRAMENTA_ANALISE = {
       sugestao_resposta: { type: "string" },
       dicas: { type: "array", items: { type: "string" }, maxItems: 3 },
       alertas: { type: "array", items: { type: "string" }, maxItems: 4 },
+      precisa_resposta: { type: "boolean" },
+      motivo_sem_alerta: { type: ["string", "null"] },
     },
-    required: ["e_lead", "etapa", "confianca", "resumo", "proxima_acao", "sugestao_resposta", "dicas", "alertas"],
+    required: ["e_lead", "etapa", "confianca", "resumo", "proxima_acao", "sugestao_resposta", "dicas", "alertas", "precisa_resposta"],
   },
 };
 
@@ -643,8 +654,12 @@ Responda APENAS com um JSON válido, sem texto antes ou depois, neste formato:
   "proxima_acao": "a ação mais importante que o vendedor deve fazer AGORA, específica",
   "sugestao_resposta": "mensagem pronta, curta e natural, que o vendedor pode enviar agora ao cliente (ou \\"\\" se não for o caso). Se houver um bloco ONDE ESTE CLIENTE ESTÁ, obedeça-o: não convide para o showroom quem está longe.",
   "dicas": ["até 3 dicas práticas baseadas no manual"],
-  "alertas": ["riscos de perder este lead, se houver"]
+  "alertas": ["riscos de perder este lead, se houver"],
+  "precisa_resposta": boolean,  // o vendedor precisa fazer algo AGORA nesta conversa? false quando: o cliente encerrou com cortesia ("obrigado", "eu que agradeço", "ok", "combinado", "até mais") depois de já ter sido atendido; o cliente adiou ("vamos deixar para o ano que vem", "te chamo em janeiro") e o vendedor já combinou ou marcou o retorno; a bola está com o cliente dentro do prazo que ele mesmo deu; ou o assunto já foi resolvido. true quando o cliente perguntou ou pediu algo e ficou sem resposta, ou o vendedor prometeu um retorno e não deu.
+  "motivo_sem_alerta": "quando precisa_resposta for false, o porquê em poucas palavras (ex.: 'cliente agradeceu e encerrou', 'retorno combinado para janeiro'); senão null"
 }
+
+ALERTAS SÓ QUANDO A CONVERSA PEDE: se precisa_resposta for false, devolva "alertas" vazio — alerta que não pede ação incomoda o vendedor e ele para de olhar. Se houver RETORNO MARCADO PELO VENDEDOR no fim deste prompt, ele já decidiu quando voltar a falar: não alerte, não cobre follow-up e não diga que o lead "está sendo perdido" antes dessa data, a não ser que o cliente tenha trazido algo novo DEPOIS do combinado.
 
 REGRAS DA CASA (valem em toda conversa):
 ${manual || "(nenhum manual cadastrado — use boas práticas de venda consultiva)"}${blocoDeAprendizado(aprendizado ?? "")}`;
@@ -740,6 +755,9 @@ ${transcricao(msgs, nomeCliente, transcricoes)}`;
     sugestao_resposta: String(r.sugestao_resposta ?? ""),
     dicas: Array.isArray(r.dicas) ? r.dicas.map(String).slice(0, 4) : [],
     alertas: Array.isArray(r.alertas) ? r.alertas.map(String).slice(0, 4) : [],
+    // Sem veredito (resposta antiga ou incompleta): na dúvida, pede atenção.
+    precisa_resposta: r.precisa_resposta !== false,
+    motivo_sem_alerta: r.precisa_resposta === false && r.motivo_sem_alerta ? String(r.motivo_sem_alerta).slice(0, 120) : null,
   };
 }
 
@@ -1268,11 +1286,12 @@ export async function listarLeads(userId: string) {
         natureza: NaturezaContato | null;
         categoria: CategoriaContato | null;
         retorno: RetornoDoVendedor | null;
+        veredito: VereditoDaIa | null;
       }
     >;
   const { data } = await sb
     .from("whatsapp_ia_leads")
-    .select("chat_jid, etapa, ignorado, natureza, categoria, oportunidade_id, relacionamento_id, carteira_relacionamento_id")
+    .select("chat_jid, etapa, ignorado, natureza, categoria, oportunidade_id, relacionamento_id, carteira_relacionamento_id, precisa_resposta, ultima_analise_em")
     .eq("owner_id", userId);
   const out: Record<
     string,
@@ -1284,6 +1303,7 @@ export async function listarLeads(userId: string) {
       natureza: NaturezaContato | null;
       categoria: CategoriaContato | null;
       retorno: RetornoDoVendedor | null;
+      veredito: VereditoDaIa | null;
     }
   > = {};
   // O retorno que o vendedor marcou em cada cliente (ver filtrarPeloRetorno).
@@ -1320,6 +1340,7 @@ export async function listarLeads(userId: string) {
       natureza: ehNatureza(r.natureza) ? r.natureza : null,
       categoria: ehCategoria(r.categoria) ? r.categoria : null,
       retorno: retornos.get((r.relacionamento_id ?? r.carteira_relacionamento_id) as string) ?? null,
+      veredito: { precisaResposta: (r as any).precisa_resposta ?? null, analisadoEm: (r as any).ultima_analise_em ?? null },
     };
   }
   return out;
@@ -1604,6 +1625,11 @@ export async function analisarConversa(
       }
       if (!fixo) fixo = await materiaisDaEmpresa(empresa);
 
+      // O retorno que o vendedor marcou: a IA não alerta antes dele.
+      const retornoMarcado = await retornoDoCliente(sb, row?.relacionamento_id ?? row?.carteira_relacionamento_id).catch(() => null);
+      const blocoRetorno = retornoAgendado(retornoMarcado)
+        ? `RETORNO MARCADO PELO VENDEDOR: ${new Date(retornoMarcado!.proximoContatoEm!).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Ele já decidiu quando voltar a falar com este cliente.`
+        : "";
       analise = await analisarComIa(
         msgs,
         chat.name,
@@ -1613,7 +1639,7 @@ export async function analisarConversa(
         fixo,
         sb0 ? await textoDoAprendizado(sb0, empresa) : "",
         trechos,
-        [await blocoDeAtendimento(empresa, chat.phone).catch(() => ""), casa ? blocoClienteDaCasa(casa) : ""]
+        [await blocoDeAtendimento(empresa, chat.phone).catch(() => ""), casa ? blocoClienteDaCasa(casa) : "", blocoRetorno]
           .filter(Boolean)
           .join("\n\n"),
         empresa,
@@ -1732,7 +1758,11 @@ export async function analisarConversa(
       resumo: analise?.resumo ?? row?.resumo ?? null,
       proxima_acao: analise?.proxima_acao ?? (alertas[0]?.texto ?? row?.proxima_acao ?? null),
       dicas: analise?.dicas ?? row?.dicas ?? [],
-      alertas: alertasIa,
+      alertas: analise?.precisa_resposta === false ? [] : alertasIa,
+      // O veredito da IA: os alertas automáticos (cliente aguardando, hora do
+      // follow-up) respeitam ele até chegar mensagem nova (filtrarPeloVeredito).
+      precisa_resposta: analise ? analise.precisa_resposta : null,
+      sem_alerta_motivo: analise?.motivo_sem_alerta ?? null,
       interesse: analise?.interesse ?? row?.interesse ?? null,
       valor_estimado: analise?.valor_estimado ?? row?.valor_estimado ?? null,
     };
@@ -2451,7 +2481,7 @@ async function varredura() {
         const info = leads[chat.id];
         if (!info?.lead || info.ignorado || ficaForaDosAlertas(info, funilDoVendedor)) continue;
         const msgs = getMessages(userId, chat.id);
-        for (const alerta of filtrarPeloRetorno(calcularAlertas(msgs), info.retorno)) {
+        for (const alerta of filtrarPeloVeredito(filtrarPeloRetorno(calcularAlertas(msgs), info.retorno), info.veredito)) {
           const grave =
             (alerta.tipo === "sem_resposta" && alerta.nivel !== "medio") ||
             (alerta.tipo === "follow_up" && alerta.nivel === "alto");
@@ -2629,7 +2659,7 @@ export async function alertasDoChat(userId: string, chatJid: string) {
   if (sb) {
     const { data: row } = await sb
       .from("whatsapp_ia_leads")
-      .select("natureza, oportunidade_id, relacionamento_id, carteira_relacionamento_id")
+      .select("natureza, oportunidade_id, relacionamento_id, carteira_relacionamento_id, precisa_resposta, ultima_analise_em")
       .eq("owner_id", userId)
       .eq("chat_jid", chatJid)
       .maybeSingle();
@@ -2641,7 +2671,10 @@ export async function alertasDoChat(userId: string, chatJid: string) {
       }
       if (ficaForaDosAlertas({ natureza: row.natureza, etapaCard }, await carregarFunil(sb, await empresaDo(userId)))) return [];
       const retorno = await retornoDoCliente(sb, row.relacionamento_id ?? row.carteira_relacionamento_id);
-      return filtrarPeloRetorno(calcularAlertas(getMessages(userId, chatJid)), retorno);
+      return filtrarPeloVeredito(filtrarPeloRetorno(calcularAlertas(getMessages(userId, chatJid)), retorno), {
+        precisaResposta: (row as any).precisa_resposta ?? null,
+        analisadoEm: (row as any).ultima_analise_em ?? null,
+      });
     }
   }
   return calcularAlertas(getMessages(userId, chatJid));

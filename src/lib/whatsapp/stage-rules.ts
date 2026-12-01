@@ -184,6 +184,50 @@ export function formatarDuracao(ms: number) {
 }
 
 /** Alertas de atendimento: cliente esperando resposta e follow-up pendente. */
+/**
+ * Mensagem de despedida/cortesia: "obrigado", "eu que agradeço", "ok",
+ * "combinado", "até mais", 👍. Não pede resposta. (Laurem, 01/12/2026: o
+ * cliente agradeceu, a vendedora já tinha marcado o retorno e o WhatsApp
+ * mostrava "cliente aguardando resposta".)
+ */
+// Cada pedaço da mensagem (separado por vírgula, ponto, "e") tem de ser uma
+// destas frases — "obrigado, mas qual o valor?" não é despedida.
+const FRASE_DE_CORTESIA =
+  /^(?:muito\s+)?(?:obrigad[oa]s?|agradecid[oa]|eu\s+que\s+agradeco|agradeco|grat[oa]|valeu|vlw|ok+|okay|blz|beleza|combinado|certo|perfeito|show|top|otimo|tranquilo|de\s+nada|por\s+nada|imagina|igualmente|amem|tchau|abracos?|bjs?|beijos?|ate\s+(?:mais|logo|breve|amanha|segunda|janeiro|la|o\s+ano\s+que\s+vem|ano\s+que\s+vem)|bom\s+(?:dia|fim\s+de\s+semana|final\s+de\s+semana)|boa\s+(?:tarde|noite|semana)|feliz\s+(?:natal|ano\s+novo)|pela\s+atencao|(?:tambem|igualmente|viu|ta|sim))(?:\s+(?:pela\s+atencao|viu|ta|tambem|igualmente|pra\s+voce|pra\s+vc|a\s+voce))*$/;
+
+export function ehCortesia(texto: string): boolean {
+  const limpo = (texto || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, " ")
+    .trim();
+  if (!texto?.trim() || limpo.length > 80) return false;
+  if (!limpo) return true; // só emoji (👍, 🙏)
+  const pedacos = limpo.split(/[,.!;]+|\s+e\s+/).map((p) => p.trim()).filter(Boolean);
+  return pedacos.length > 0 && pedacos.every((p) => FRASE_DE_CORTESIA.test(p));
+}
+
+/**
+ * O VEREDITO DA IA (01/12/2026: "todo agente lê a conversa; ele vai ver que
+ * não precisa de alerta"). O Supervisor diz, a cada análise, se a conversa
+ * pede ação do vendedor. Se disse que não, os alertas automáticos do que ele
+ * já leu somem; mensagem nova do cliente depois da análise volta a cobrar
+ * (e dispara uma análise nova).
+ */
+export interface VereditoDaIa {
+  precisaResposta: boolean | null;
+  analisadoEm: string | null;
+}
+
+export function filtrarPeloVeredito(alertas: Alerta[], v: VereditoDaIa | null | undefined): Alerta[] {
+  if (!v || v.precisaResposta !== false || !v.analisadoEm) return alertas;
+  const quando = Date.parse(v.analisadoEm);
+  if (!Number.isFinite(quando)) return alertas;
+  // Fica só o que começou DEPOIS da análise (a IA ainda não viu).
+  return alertas.filter((a) => a.desde > quando);
+}
+
 export function calcularAlertas(msgs: MsgLike[], agora = Date.now()): Alerta[] {
   const alertas: Alerta[] = [];
   const ultima = msgs[msgs.length - 1];
@@ -194,9 +238,16 @@ export function calcularAlertas(msgs: MsgLike[], agora = Date.now()): Alerta[] {
   if (!ultima.fromMe) {
     // Início do bloco de mensagens do cliente ainda sem resposta.
     let desde = ultima.timestamp;
-    for (let i = msgs.length - 1; i >= 0 && !msgs[i].fromMe; i--) desde = msgs[i].timestamp;
+    let inicio = msgs.length - 1;
+    for (let i = msgs.length - 1; i >= 0 && !msgs[i].fromMe; i--) {
+      desde = msgs[i].timestamp;
+      inicio = i;
+    }
+    // Só despedida/cortesia depois de o vendedor ter falado: nada a responder.
+    const bloco = msgs.slice(inicio);
+    const soCortesia = inicio > 0 && bloco.every((m) => m.type === "text" || m.type === "conversation" || !m.type ? ehCortesia(m.text) : false);
     const espera = agora - desde;
-    if (espera >= 5 * 60e3 && espera <= SETE_DIAS) {
+    if (!soCortesia && espera >= 5 * 60e3 && espera <= SETE_DIAS) {
       alertas.push({
         tipo: "sem_resposta",
         nivel: espera >= 60 * 60e3 ? "critico" : espera >= 15 * 60e3 ? "alto" : "medio",
