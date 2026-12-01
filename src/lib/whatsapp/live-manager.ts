@@ -145,6 +145,8 @@ const AVATAR_TTL_VAZIO = 15 * 60 * 1000;
 
 const g = globalThis as unknown as {
   __auraWaSessions?: Map<string, WaSession>;
+  /** A versão viva do WhatsApp Web, guardada por 30 min (ver startSession). */
+  __auraWaVersaoViva?: { versao: number[]; em: number };
   __auraWaListeners?: Set<MessageListener>;
   __auraWaBaileys?: any;
 };
@@ -871,20 +873,39 @@ export async function startSession(
     // (fetchLatestWaWebVersion). Primeiro a viva; se não vier, a do
     // repositório; por último a embutida.
     let version: number[] | undefined;
-    if (!s.usarVersaoEmbutida) {
-      const comLimite = <T,>(p: Promise<T>) =>
-        Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
+    /*
+     * A VERSÃO VIVA vem SEMPRE primeiro — mesmo depois de uma recusa.
+     *
+     * 01/12/2026, 10h17: depois de um reinício, a primeira tentativa de uma
+     * vendedora não conseguiu buscar a versão viva a tempo (13 conexões
+     * subindo juntas), caiu na do repositório (recusada, 405), e a escada
+     * ligou "usar a embutida" — também recusada. Dali em diante ela nunca
+     * mais tentou a viva e ficou num laço de 405. Agora a viva é guardada
+     * por 30 minutos (o reinício não busca 13 vezes) e o "usar a embutida"
+     * só pula a do repositório.
+     */
+    const comLimite = <T,>(p: Promise<T>, ms: number) =>
+      Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+    const guardada = g.__auraWaVersaoViva;
+    if (guardada && Date.now() - guardada.em < 30 * 60_000) {
+      version = guardada.versao;
+    } else if (B.fetchLatestWaWebVersion) {
       try {
-        const viva = B.fetchLatestWaWebVersion ? ((await comLimite(B.fetchLatestWaWebVersion())) as any) : null;
+        const viva = (await comLimite(B.fetchLatestWaWebVersion(), 10_000)) as any;
         // Quando o site não responde, a função devolve a constante com
         // isLatest: false — essa não serve como "viva".
-        if (viva?.isLatest && viva.version) version = viva.version;
+        if (viva?.isLatest && viva.version) {
+          version = viva.version;
+          g.__auraWaVersaoViva = { versao: viva.version, em: Date.now() };
+        }
       } catch {
         version = undefined;
       }
+    }
+    if (!s.usarVersaoEmbutida) {
       if (!version) {
         try {
-          const resultado = await comLimite(B.fetchLatestBaileysVersion());
+          const resultado = await comLimite(B.fetchLatestBaileysVersion(), 5000);
           version = (resultado as any)?.version;
           if (!version) console.warn("[whatsapp] versão não veio a tempo; usando a embutida");
         } catch {
@@ -1898,7 +1919,12 @@ export async function versaoVivaDoWhatsapp(): Promise<number[] | null> {
     B.fetchLatestWaWebVersion(),
     new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
   ]);
-  return r?.isLatest && Array.isArray(r.version) ? r.version : null;
+  if (r?.isLatest && Array.isArray(r.version)) {
+    // A próxima conexão já usa a versão que o Guardião acabou de ver.
+    g.__auraWaVersaoViva = { versao: r.version, em: Date.now() };
+    return r.version;
+  }
+  return null;
 }
 
 /** Para o Guardião: escreve no diagnóstico da conexão de um vendedor. */

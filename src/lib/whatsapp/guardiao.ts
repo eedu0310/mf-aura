@@ -150,6 +150,15 @@ export async function rodadaDoGuardiao(): Promise<Saude> {
     saude.paraReabrir = [...new Set([...saude.paraReabrir, ...saude.emEspera])];
   }
 
+  // Presa em recusa (muitos 405): a cada 10 minutos, um recomeço limpo com a
+  // versão viva (reabrirSessao zera o "usar a embutida" que a escada ligou).
+  // 01/12/2026: uma conexão ficou nesse laço depois de um reinício.
+  for (const id of saude.emEspera) {
+    if (Date.now() - (estado.ultimaReabertura.get(id) ?? 0) >= 10 * MINUTO && !saude.paraReabrir.includes(id)) {
+      saude.paraReabrir.push(id);
+    }
+  }
+
   // Religar: uma por vez, com intervalo (dez de uma vez parece ataque).
   for (const id of saude.paraReabrir) {
     estado.ultimaReabertura.set(id, Date.now());
