@@ -312,6 +312,7 @@ export const INTERVALO_MAXIMO_DO_CRON_H: Record<string, number> = {
   "cobranca-supervisora": 50,
   "gerar-relatorios": 8 * 24 + 2,
   "aprendizado-do-dia": 8 * 24 + 2,
+  "guardiao-whatsapp": 1,
 };
 
 /** O cron parou? `ultimo` = início da última execução (ISO) ou null se nunca rodou. */

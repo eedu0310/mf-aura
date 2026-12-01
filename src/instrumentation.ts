@@ -23,6 +23,16 @@ export async function register() {
     console.error("[instrumentation] religamento do WhatsApp falhou:", e),
   );
 
+  // Guardião do WhatsApp: vigia as conexões a cada minuto, religa quem cai e
+  // avisa o gestor (ver src/lib/whatsapp/guardiao.ts). Pedido de 01/12/2026,
+  // depois que a equipe inteira ficou sem WhatsApp na noite de 30/11.
+  try {
+    const { ligarGuardiaoDoWhatsapp } = await import("@/lib/whatsapp/guardiao");
+    ligarGuardiaoDoWhatsapp();
+  } catch (e) {
+    console.error("[instrumentation] guardião do WhatsApp não ligou:", e);
+  }
+
   // Entregador das notificações push: o que cai no sino vai para o celular de
   // quem ligou os avisos (ver src/lib/push/servidor.ts). Fica à parte do
   // WhatsApp: se falhar ao carregar, o religamento acima segue normal.

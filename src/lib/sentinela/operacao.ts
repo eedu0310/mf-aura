@@ -27,6 +27,9 @@ const CRONS_ESPERADOS: Array<{ nome: string; horas: number; rotulo: string }> = 
   // aqui: parada, ninguém notava — o sino só ficava quieto. Rodada na mão pela
   // tela de Saúde do sistema, ela acusa o próprio cron parado.
   { nome: "sentinela", horas: 26, rotulo: "Sentinelas (7h30 e 13h30)" },
+  // O Guardião do WhatsApp roda dentro do servidor e grava um retrato a cada
+  // 5 minutos; uma hora sem retrato = o próprio Guardião parou (01/12/2026).
+  { nome: "guardiao-whatsapp", horas: 1, rotulo: "Guardião do WhatsApp (a cada minuto, retrato a cada 5)" },
 ];
 
 export async function sentinelaDeOperacao(sb: SupabaseClient, agora = new Date()): Promise<ResultadoSentinela> {
@@ -102,6 +105,24 @@ export async function sentinelaDeOperacao(sb: SupabaseClient, agora = new Date()
           acao: "Ver /var/log/aura-cron.log na VPS e o envio do backup.",
         });
       }
+    }
+  }
+
+  // ---------- 1c. As conexões de WhatsApp estão ligadas? ----------
+  // Em 30/11/2026 a equipe toda ficou sem WhatsApp na AURA a noite inteira e
+  // ninguém soube. O Guardião grava o retrato; aqui ele vira alarme.
+  if (!erroDiario) {
+    const retrato = (execucoes ?? []).find((e) => e.nome === "guardiao-whatsapp");
+    const d = (retrato?.detalhe ?? {}) as { vigiadas?: number; conectadas?: number; caidas?: string[]; precisamDeQr?: string[] };
+    const caidas = Array.isArray(d.caidas) ? d.caidas : [];
+    if (retrato && caidas.length) {
+      const qr = Array.isArray(d.precisamDeQr) ? d.precisamDeQr : [];
+      achados.push({
+        nivel: retrato.ok === false ? "critico" : "atencao",
+        titulo: `WhatsApp: ${caidas.length} de ${d.vigiadas ?? "?"} conexões fora do ar`,
+        detalhe: `Fora: ${caidas.join(", ")}.${qr.length ? ` Precisam ler o QR de novo: ${qr.join(", ")}.` : ""} O Guardião religa sozinho quem não precisa de QR.`,
+        acao: qr.length ? "Pedir para quem precisa de QR abrir a tela WhatsApp com o celular em mãos." : "Acompanhar; se continuar, ver o diagnóstico da conexão.",
+      });
     }
   }
 

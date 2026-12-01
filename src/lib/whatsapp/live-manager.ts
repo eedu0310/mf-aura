@@ -109,6 +109,11 @@ interface WaSession {
   usarVersaoEmbutida: boolean;
   /** Conexão enxuta (sem histórico completo), quando a completa é recusada. */
   modoSimples: boolean;
+  /** Guardião: quando chegou a última mensagem (para achar conexão "muda"). */
+  ultimoEventoEm: number | null;
+  /** Guardião: quando a conexão fechou nas últimas vezes e com que código. */
+  fechamentos: number[];
+  ultimoCodigo: number | null;
   chats: Map<string, WaChat>;
   messages: Map<string, WaMessage[]>;
   raw: Map<string, any>;
@@ -211,6 +216,9 @@ function getOrCreate(userId: string): WaSession {
       ciclosQr: 0,
       jaAbriu: false,
       conectandoDesde: null,
+      ultimoEventoEm: null,
+      fechamentos: [],
+      ultimoCodigo: null,
       vigia: null,
       usarVersaoEmbutida: false,
       modoSimples: false,
@@ -931,6 +939,7 @@ export async function startSession(
         s.ciclosQr = 0;
         s.jaAbriu = true;
         s.jid = sock.user?.id ?? null;
+        s.ultimoEventoEm = Date.now();
         s.phone = sock.user?.id ? phoneFromJid(sock.user.id) : null;
         s.name = sock.user?.name ?? sock.user?.verifiedName ?? null;
         anotar(`conectado: ${s.phone}`);
@@ -939,6 +948,9 @@ export async function startSession(
       if (u.connection === "close") {
         const code = u.lastDisconnect?.error?.output?.statusCode;
         const wasQr = s.status === "qr";
+        // Para o Guardião: quantas vezes fechou e com que código (só registro).
+        s.ultimoCodigo = typeof code === "number" ? code : null;
+        s.fechamentos = [...s.fechamentos.filter((t) => Date.now() - t < 15 * 60_000), Date.now()].slice(-200);
         s.sock = null;
         anotar(
           `conexão fechada (código ${code ?? "sem código"}): ${u.lastDisconnect?.error?.message ?? "sem mensagem"}` +
@@ -1130,6 +1142,7 @@ export async function startSession(
     });
 
     sock.ev.on("messages.upsert", ({ messages, type }: any) => {
+      s.ultimoEventoEm = Date.now();
       for (const m of messages ?? []) addMessage(s, m, type === "notify", type === "notify" || type === "append");
     });
 
@@ -1831,6 +1844,9 @@ export function resumoDasSessoes(): Array<{
   conectandoHaSegundos: number | null;
   temSocket: boolean;
   temLoginSalvo: boolean;
+  ultimoEventoHaMin: number | null;
+  fechamentos15min: number;
+  ultimoCodigo: number | null;
 }> {
   return Array.from(sessions.entries()).map(([userId, s]) => ({
     userId,
@@ -1843,7 +1859,51 @@ export function resumoDasSessoes(): Array<{
     conectandoHaSegundos: s.conectandoDesde ? Math.round((Date.now() - s.conectandoDesde) / 1000) : null,
     temSocket: !!s.sock,
     temLoginSalvo: hasSavedLogin(userId),
+    ultimoEventoHaMin: s.ultimoEventoEm ? Math.round((Date.now() - s.ultimoEventoEm) / 60_000) : null,
+    fechamentos15min: s.fechamentos.filter((t) => Date.now() - t < 15 * 60_000).length,
+    ultimoCodigo: s.ultimoCodigo,
   }));
+}
+
+/**
+ * Para o Guardião: derruba a tentativa atual e abre de novo com o login
+ * salvo, voltando a buscar a versão viva do WhatsApp (zera o "usar a
+ * embutida" e o "modo simples" que a escada de contorno deixou ligados).
+ * Não toca em quem o vendedor desconectou de propósito.
+ */
+export async function reabrirSessao(userId: string): Promise<boolean> {
+  const s = sessions.get(userId);
+  if (!s || s.manualStop || !hasSavedLogin(userId)) return false;
+  try {
+    s.sock?.end?.(undefined);
+  } catch {
+    /* já estava morto */
+  }
+  s.sock = null;
+  s.status = "disconnected";
+  s.error = null;
+  s.usarVersaoEmbutida = false;
+  s.modoSimples = false;
+  s.reconnects = 0;
+  registrar("guardião: reabrindo a conexão com o login salvo", userId);
+  await startSession(userId);
+  return true;
+}
+
+/** Para o Guardião: a versão viva do WhatsApp Web agora (null se o site não respondeu). */
+export async function versaoVivaDoWhatsapp(): Promise<number[] | null> {
+  const B = await loadBaileys();
+  if (!B.fetchLatestWaWebVersion) return null;
+  const r: any = await Promise.race([
+    B.fetchLatestWaWebVersion(),
+    new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+  ]);
+  return r?.isLatest && Array.isArray(r.version) ? r.version : null;
+}
+
+/** Para o Guardião: escreve no diagnóstico da conexão de um vendedor. */
+export function anotarDoGuardiao(mensagem: string, userId?: string) {
+  registrar(`guardião: ${mensagem}`, userId);
 }
 
 export async function religarSessoesSalvas(): Promise<{ religadas: string[]; jaAtivas: string[] }> {
