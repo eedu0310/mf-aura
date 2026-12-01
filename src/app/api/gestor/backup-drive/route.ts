@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { getEmpresaAutenticada } from "@/lib/auth-empresa";
 import { CONFIG_RCLONE, PASTA_NO_DRIVE, REMOTO_DRIVE } from "@/lib/backup/executar";
+import { aplicarNaSecao } from "@/lib/backup/rclone-conf";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,16 +98,20 @@ export async function POST(request: Request) {
     /* sem permissão para a cópia: segue, o rclone ainda pode gravar */
   }
 
-  const remotos = await rclone(["listremotes"], 20_000);
-  if (!remotos.ok) return NextResponse.json({ erro: "rclone não está instalado na VPS." }, { status: 500 });
-  const existe = remotos.saida.split("\n").some((r) => r.trim() === `${REMOTO_DRIVE}:`);
   const tokenJson = JSON.stringify(token);
-  const r = existe
-    ? await rclone(["config", "update", REMOTO_DRIVE, "client_id", clientId, "client_secret", clientSecret, "token", tokenJson, "--non-interactive"])
-    : await rclone(["config", "create", REMOTO_DRIVE, "drive", "client_id", clientId, "client_secret", clientSecret, "scope", "drive", "token", tokenJson, "--non-interactive"]);
-  if (!r.ok) {
+  let conteudo = "";
+  try {
+    conteudo = fs.existsSync(CONFIG_RCLONE) ? fs.readFileSync(CONFIG_RCLONE, "utf8") : "";
+  } catch (e) {
+    return NextResponse.json({ erro: `O AURA não consegue ler ${CONFIG_RCLONE} na VPS (${e instanceof Error ? e.message : e}).` }, { status: 500 });
+  }
+  const valores: Record<string, string> = { type: "drive", client_id: clientId, client_secret: clientSecret, token: tokenJson };
+  if (!conteudo.includes(`[${REMOTO_DRIVE}]`)) valores.scope = "drive";
+  try {
+    fs.writeFileSync(CONFIG_RCLONE, aplicarNaSecao(conteudo, REMOTO_DRIVE, valores), { mode: 0o600 });
+  } catch (e) {
     return NextResponse.json(
-      { erro: `O rclone não aceitou: ${r.erro.replace(clientSecret, "***").slice(0, 300)}. Confira se a VPS deixa o AURA gravar em ${CONFIG_RCLONE}.` },
+      { erro: `O AURA não tem permissão para gravar em ${CONFIG_RCLONE} na VPS (${e instanceof Error ? e.message : e}).` },
       { status: 500 },
     );
   }
