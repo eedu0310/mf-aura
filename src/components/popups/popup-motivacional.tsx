@@ -36,8 +36,18 @@ export function PopupMotivacional() {
 
   if (!aberto) return null;
 
+  // O fundo escurecido cobria a tela inteira, inclusive o menu lateral: a
+  // engrenagem de Configurações (ao lado do nome, embaixo à esquerda) ficava à
+  // vista, mas o clique caía no fundo e nada acontecia. Agora, no computador, o
+  // fundo começa depois do menu (lg:left-60, a largura da barra lateral), e
+  // clicar fora do cartão fecha a frase.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-aura-navy-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-aura-navy-950/50 p-4 backdrop-blur-[2px] lg:left-60"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setAberto(false);
+      }}
+    >
       <div className="relative w-full max-w-md rounded-xl border border-aura-mist bg-aura-surface p-7 shadow-xl">
         <button
           onClick={() => setAberto(false)}
