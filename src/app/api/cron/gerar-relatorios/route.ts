@@ -188,6 +188,10 @@ async function gerar(request: Request): Promise<Record<string, unknown>> {
       try {
         const relatorioMensal = await gerarRelatorioLoja(supabase, empresa, inicio, fim, "mensal_diretor");
         if (relatorioMensal.conteudo) gerados++;
+        // Loja sem vendedor (só gestores, como a fábrica): não há o que relatar.
+        // Não é falha: em 01/12/2026 isso marcou a rotina inteira com erro no
+        // escritório, com o mensal das outras três lojas gerado certinho.
+        else if (/Nenhum vendedor ativo/.test(String(relatorioMensal.erro))) pulados.push(`${empresa}: mensal sem vendedor ativo, nada a relatar`);
         else falhas.push(`${empresa} (mensal): ${relatorioMensal.erro}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "erro desconhecido";
