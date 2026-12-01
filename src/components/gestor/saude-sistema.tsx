@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, Database, RefreshCw, ShieldCheck } from "lucide-react";
 import { Alerta, Card, CardHeader, Selo, classeBotao, type Tom } from "@/components/ui";
+import { BackupDriveCard } from "./backup-drive-card";
 
 type Nivel = "ok" | "atencao" | "critico";
 
@@ -92,6 +93,8 @@ export function SaudeSistema() {
       </div>
 
       {erro && <Alerta tom="perigo" titulo={erro} />}
+
+      <BackupDriveCard />
 
       {rodadas === null ? (
         <p className="text-sm text-aura-graphite-soft">Carregando…</p>
