@@ -18,6 +18,9 @@
  *   5. AVISA no sino e no celular: o gestor mestre quando várias conexões caem
  *      (e quando voltam), o vendedor quando precisa ler o QR de novo, e o
  *      gestor mestre quando a equipe inteira está conectada mas "muda";
+ *   7. DESCONECTA quem saiu da empresa: conexão de usuário desativado ou
+ *      excluído é encerrada (02/12/2026, Jucelane: o acesso foi desativado,
+ *      mas o WhatsApp dela continuava ligado e as conversas eram lidas).
  *   6. grava um retrato a cada 5 minutos em aura_execucoes_cron
  *      ("guardiao-whatsapp"): a Sentinela e o agente Guardião do WhatsApp leem
  *      dali, e se o próprio Guardião parar, a Sentinela acusa.
@@ -28,6 +31,7 @@
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
 import {
   anotarDoGuardiao,
+  logout,
   reabrirSessao,
   resumoDasSessoes,
   versaoVivaDoWhatsapp,
@@ -48,6 +52,7 @@ type Estado = {
   avisouMuda: number;
   qrAvisado: Map<string, number>;
   ultimoRetrato: number;
+  conferiuDesligados: number;
   eventos: string[];
 };
 const g = globalThis as typeof globalThis & { __auraGuardiaoWa?: Estado };
@@ -62,6 +67,7 @@ const estado: Estado = (g.__auraGuardiaoWa ??= {
   avisouMuda: 0,
   qrAvisado: new Map(),
   ultimoRetrato: 0,
+  conferiuDesligados: 0,
   eventos: [],
 });
 
@@ -137,7 +143,27 @@ async function gravarRetrato(saude: Saude, extra: Record<string, unknown>) {
   if (error) console.error("[guardião whatsapp] retrato:", error.message);
 }
 
+/**
+ * Conexão de quem não está mais ativo no AURA: desconecta (a cada 5 min).
+ * Desconectar apaga o login salvo — para voltar, só lendo o QR de novo.
+ */
+async function desligarQuemSaiu(ids: string[]) {
+  if (!ids.length || Date.now() - estado.conferiuDesligados < 5 * MINUTO) return;
+  estado.conferiuDesligados = Date.now();
+  const sb = getSupabaseServiceClient();
+  if (!sb) return;
+  const { data, error } = await sb.from("profiles").select("id, nome, ativo, excluido_em").in("id", ids);
+  if (error || !data) return;
+  // Só quem o banco diz que saiu; perfil que não veio na resposta fica como está.
+  for (const p of data) {
+    if (p.ativo !== false && !p.excluido_em) continue;
+    await logout(String(p.id)).catch(() => {});
+    evento(`desconectou o WhatsApp de ${p.nome ?? p.id} (acesso desativado)`);
+  }
+}
+
 export async function rodadaDoGuardiao(): Promise<Saude> {
+  await desligarQuemSaiu(resumoDasSessoes().filter((s) => s.temLoginSalvo || s.status === "connected").map((s) => s.userId)).catch(() => {});
   const sessoes = resumoDasSessoes();
   let saude = avaliarSaude(sessoes, estado.ultimaReabertura);
 
