@@ -17,6 +17,7 @@ import {
 } from "@/lib/supabase/academy";
 import { listarFaq, type Faq } from "@/lib/supabase/faq";
 import { extrairYoutubeId } from "@/lib/youtube";
+import { ehPdfPeloTitulo, extrairDriveArquivoId, urlDePreviaDoDrive } from "@/lib/drive-embed";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ModoAcademia } from "@/components/academy/modo-academia";
 import { Alerta, EstadoVazio, PageContainer, PageHeader, Segmentado, classeBotao } from "@/components/ui";
@@ -151,6 +152,7 @@ export default function AcademyPage() {
               const videoAtivoId = videoAtivoPorModulo[modulo] ?? aulas[0]?.id;
               const aulaAtiva = aulas.find((a) => a.id === videoAtivoId) ?? aulas[0];
               const youtubeId = aulaAtiva?.link ? extrairYoutubeId(aulaAtiva.link) : null;
+              const driveId = aulaAtiva?.link ? extrairDriveArquivoId(aulaAtiva.link) : null;
 
               return (
                 <div key={modulo} className="aura-card overflow-hidden">
@@ -180,6 +182,22 @@ export default function AcademyPage() {
                             src={`https://www.youtube.com/embed/${youtubeId}`}
                             title={aulaAtiva?.titulo}
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                      )}
+
+                      {driveId && (
+                        <div
+                          className={`mb-3 w-full overflow-hidden rounded-lg bg-black ${
+                            ehPdfPeloTitulo(aulaAtiva?.titulo) ? "h-[70vh] min-h-[420px]" : "aspect-video"
+                          }`}
+                        >
+                          <iframe
+                            className="h-full w-full"
+                            src={urlDePreviaDoDrive(driveId)}
+                            title={aulaAtiva?.titulo}
+                            allow="autoplay; fullscreen"
                             allowFullScreen
                           />
                         </div>
