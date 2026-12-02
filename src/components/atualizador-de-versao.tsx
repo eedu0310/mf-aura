@@ -1,24 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { decidirAtualizacao } from "@/lib/atualizacao-regras";
 
 /**
- * Mantém o navegador na versão que está no ar.
+ * Mantém o navegador e o app instalado (PWA) na versão que está no ar.
  *
  * Por quê: quem deixa o AURA aberto dias seguidos (o MacBook do Alexandre,
- * 21/10) continuava rodando a versão do dia em que abriu a aba — várias
- * atualizações para trás, sem as telas novas e com dados velhos.
+ * 21/10) continuava rodando a versão do dia em que abriu — e vendedor leigo
+ * não sabe fechar e abrir o app (02/12/2026, o Alexsander ainda via a janela
+ * cinza antiga).
  *
- * Como: pergunta ao servidor qual build está no ar ao voltar para a aba, a
- * cada 5 minutos e ao abrir. Se mudou:
- *   - aba estava escondida (ele voltou agora) → recarrega sozinho;
- *   - aba visível, pessoa usando → mostra a faixa "Nova versão", para não
- *     apagar um formulário pela metade.
- * Também pede ao navegador para buscar o service worker novo.
+ * Como: pergunta ao servidor qual versão está no ar ao abrir, ao voltar para o
+ * app, ao trocar de tela, ao reconectar e a cada 2 minutos. Se mudou, a regra
+ * (src/lib/atualizacao-regras.ts) decide: recarrega sozinho quando ninguém é
+ * interrompido, ou mostra a faixa "Atualizar agora" enquanto a pessoa digita
+ * ou está com uma janela aberta. Também pede ao navegador o service worker novo.
  */
 const MINHA_VERSAO = process.env.NEXT_PUBLIC_VERSAO ?? "";
-const CINCO_MINUTOS = 5 * 60 * 1000;
+const DOIS_MINUTOS = 2 * 60 * 1000;
 
 async function versaoNoAr(): Promise<string | null> {
   try {
@@ -31,40 +33,106 @@ async function versaoNoAr(): Promise<string | null> {
   }
 }
 
+/**
+ * Trava contra recarregar em laço: se o servidor anunciar uma versão que o
+ * código recarregado não tem (deploy pela metade, cache no caminho), a página
+ * recarregaria para sempre. Uma recarga automática por versão anunciada, a
+ * cada 10 minutos; depois disso só a faixa.
+ */
+const CHAVE_RECARGA = "aura-recarga-automatica";
+function podeRecarregarSozinho(versao: string): boolean {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(CHAVE_RECARGA) || "{}") as { versao?: string; em?: number };
+    return !(r.versao === versao && r.em && Date.now() - r.em < 10 * 60_000);
+  } catch {
+    return true;
+  }
+}
+function anotarRecarga(versao: string) {
+  try {
+    sessionStorage.setItem(CHAVE_RECARGA, JSON.stringify({ versao, em: Date.now() }));
+  } catch {
+    /* sem sessionStorage: segue */
+  }
+}
+
+function temJanelaAberta(): boolean {
+  return !!document.querySelector('[role="dialog"], [aria-modal="true"]');
+}
+
 export function AtualizadorDeVersao() {
   const [novaVersao, setNovaVersao] = useState(false);
-  const escondidaDesde = useRef<number | null>(null);
+  const versaoMudou = useRef(false);
+  const versaoAnunciada = useRef("");
+  const ultimaDigitacao = useRef(0);
+  const caminho = usePathname();
+  const primeiroCaminho = useRef(true);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !MINHA_VERSAO) return;
 
-    async function conferir(podeRecarregarSozinho: boolean) {
+    async function conferir(motivo: "voltou" | "trocou-de-tela" | "relogio" | "abriu") {
       void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
-      const noAr = await versaoNoAr();
-      if (!noAr || noAr === MINHA_VERSAO) return;
-      if (podeRecarregarSozinho) window.location.reload();
-      else setNovaVersao(true);
-    }
-
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === "hidden") {
-        escondidaDesde.current = Date.now();
-        return;
+      if (!versaoMudou.current) {
+        const noAr = await versaoNoAr();
+        if (!noAr || noAr === MINHA_VERSAO) return;
+        versaoMudou.current = true;
+        versaoAnunciada.current = noAr;
       }
-      // Voltou para a aba depois de um tempo fora: recarregar não interrompe ninguém.
-      const fora = escondidaDesde.current ? Date.now() - escondidaDesde.current : 0;
-      escondidaDesde.current = null;
-      void conferir(fora > 60_000);
+      const decisao = decidirAtualizacao({
+        versaoMudou: true,
+        motivo,
+        msDesdeUltimaDigitacao: Date.now() - ultimaDigitacao.current,
+        temJanelaAberta: temJanelaAberta(),
+      });
+      if (decisao === "recarregar" && podeRecarregarSozinho(versaoAnunciada.current)) {
+        anotarRecarga(versaoAnunciada.current);
+        window.location.reload();
+      } else if (decisao !== "nada") setNovaVersao(true);
     }
 
-    void conferir(false);
-    const relogio = window.setInterval(() => void conferir(document.visibilityState === "hidden"), CINCO_MINUTOS);
+    function aoDigitar() {
+      ultimaDigitacao.current = Date.now();
+    }
+    function aoMudarVisibilidade() {
+      if (document.visibilityState === "visible") void conferir("voltou");
+    }
+    // Volta do "cache de página" do Safari/iPhone sem recarregar nada.
+    function aoMostrarPagina(e: PageTransitionEvent) {
+      if (e.persisted) void conferir("voltou");
+    }
+    function aoReconectar() {
+      void conferir("voltou");
+    }
+
+    void conferir("abriu");
+    const relogio = window.setInterval(() => void conferir("relogio"), DOIS_MINUTOS);
     document.addEventListener("visibilitychange", aoMudarVisibilidade);
+    window.addEventListener("pageshow", aoMostrarPagina);
+    window.addEventListener("online", aoReconectar);
+    document.addEventListener("input", aoDigitar, true);
+    document.addEventListener("keydown", aoDigitar, true);
     return () => {
       window.clearInterval(relogio);
       document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+      window.removeEventListener("pageshow", aoMostrarPagina);
+      window.removeEventListener("online", aoReconectar);
+      document.removeEventListener("input", aoDigitar, true);
+      document.removeEventListener("keydown", aoDigitar, true);
     };
   }, []);
+
+  // Trocou de tela com versão nova esperando: abre a tela já na versão nova.
+  useEffect(() => {
+    if (primeiroCaminho.current) {
+      primeiroCaminho.current = false;
+      return;
+    }
+    if (versaoMudou.current && podeRecarregarSozinho(versaoAnunciada.current)) {
+      anotarRecarga(versaoAnunciada.current);
+      window.location.reload();
+    }
+  }, [caminho]);
 
   if (!novaVersao) return null;
   return (
