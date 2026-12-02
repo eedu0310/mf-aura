@@ -1,4 +1,5 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { umaAulaDeCada } from "@/lib/academy-regras";
 
 export interface Treinamento {
   id: string;
@@ -18,9 +19,10 @@ export async function listarTreinamentos(): Promise<Treinamento[] | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [{ data: treinamentos, error }, { data: progresso }] = await Promise.all([
+  const [{ data: treinamentos, error }, { data: progresso }, { data: perfil }] = await Promise.all([
     supabase.from("treinamentos").select("*").order("created_at", { ascending: true }),
     supabase.from("treinamento_progresso").select("treinamento_id, concluido").eq("owner_id", user.id),
+    supabase.from("profiles").select("empresa").eq("id", user.id).maybeSingle(),
   ]);
 
   if (error || !treinamentos) {
@@ -30,7 +32,8 @@ export async function listarTreinamentos(): Promise<Treinamento[] | null> {
 
   const progressoMap = new Map((progresso ?? []).map((p) => [p.treinamento_id, p.concluido]));
 
-  return treinamentos.map((t) => ({
+  // O gestor mestre enxerga as quatro lojas: cada aula viria quatro vezes.
+  return umaAulaDeCada(treinamentos, perfil?.empresa ?? null).map((t) => ({
     id: t.id,
     titulo: t.titulo,
     descricao: t.descricao,
