@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Plus, Calendar, Clock } from "lucide-react";
 import { PageContainer, PageHeader, Card, CardHeader, Botao, classeBotao, Selo, EstadoVazio } from "@/components/ui";
 import { AuraInsightCard } from "@/components/aura/aura-insight-card";
 import { ConectarCalendario } from "./conectar-calendario";
+import { CalendarioDoIphone, chamarIphone, type EstadoDoIphone } from "./calendario-iphone";
 import { useAppData } from "@/lib/app-data-context";
 import { CompromissoModal } from "./compromisso-modal";
 import {
@@ -52,6 +53,7 @@ export function AgendaView() {
   const [modalAberto, setModalAberto] = useState(false);
   const [diaSelecionado, setDiaSelecionado] = useState<Date | null>(null);
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
+  const [iphone, setIphone] = useState<EstadoDoIphone | null>(null);
 
   const todasAtividades = Array.isArray(atividades) ? atividades : [];
 
@@ -73,6 +75,8 @@ export function AgendaView() {
 
   useEffect(() => {
     void carregarCompromissos();
+    // Sem o iPhone a agenda continua inteira: a falha só aparece no cartão dele.
+    chamarIphone().then(setIphone).catch(() => {});
   }, []);
 
   // ========== CALENDÁRIO ==========
@@ -148,6 +152,11 @@ export function AgendaView() {
     return compromissos.filter((item) => item.data === data);
   }, [compromissos, diaSelecionado]);
 
+  const iphoneDia = useMemo(() => {
+    const dia = dataLocal(diaSelecionado ?? new Date());
+    return (iphone?.eventos ?? []).filter((e) => e.diaInicio <= dia && e.diaFim >= dia);
+  }, [iphone, diaSelecionado]);
+
   /**
    * Follow-up marcado é compromisso: o vendedor prometeu voltar a falar com
    * o cliente naquele dia. Antes isso não aparecia na agenda em lugar
@@ -211,7 +220,9 @@ export function AgendaView() {
       const data = dataLocal(dia);
       return item.data === data;
     }).length;
-    return atividadesCount + compromissosCount;
+    const data = dataLocal(dia);
+    const iphoneCount = (iphone?.eventos ?? []).filter((e) => e.diaInicio <= data && e.diaFim >= data).length;
+    return atividadesCount + compromissosCount + iphoneCount;
   }
 
   function isHoje(dia: Date | null): boolean {
@@ -269,6 +280,8 @@ export function AgendaView() {
         <AuraInsightCard pagina="agenda" />
 
         <ConectarCalendario />
+
+        <CalendarioDoIphone estado={iphone} aoMudar={setIphone} />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* CALENDÁRIO */}
@@ -358,7 +371,7 @@ export function AgendaView() {
                 }
               />
 
-              {compromissosDia.length > 0 || atividadesDia.length > 0 || followupsDia.length > 0 ? (
+              {compromissosDia.length > 0 || atividadesDia.length > 0 || followupsDia.length > 0 || iphoneDia.length > 0 ? (
                 <div className="space-y-2">
                   {followupsDia.map((f) => (
                     <Link
@@ -395,6 +408,21 @@ export function AgendaView() {
                           </div>
                         </div>
                         <Selo tom="ouro" className="shrink-0">Agenda</Selo>
+                      </div>
+                    </div>
+                  ))}
+                  {iphoneDia.map((e) => (
+                    <div key={e.id} className="rounded-lg border border-aura-mist p-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-aura-graphite">{e.titulo}</p>
+                          <div className="mt-2 flex items-center gap-2 text-xs text-aura-graphite-soft">
+                            <Clock size={12} className="shrink-0" />
+                            {e.hora ? (e.horaFim ? `${e.hora} às ${e.horaFim}` : e.hora) : "Dia inteiro"}
+                            {e.local && <><span>·</span><span className="min-w-0 truncate">{e.local}</span></>}
+                          </div>
+                        </div>
+                        <Selo className="shrink-0">iPhone</Selo>
                       </div>
                     </div>
                   ))}
