@@ -34,7 +34,9 @@ export function IrParaCard() {
     }
 
     function mostrar(el: HTMLElement) {
-      limparEndereco();
+      // Depois que o Next termina de gravar o endereço do clique; antes disso
+      // ele recoloca o "#card".
+      window.setTimeout(limparEndereco, 1500);
       el.scrollIntoView({ behavior: "smooth", block: "start" });
       el.animate(
         [{ boxShadow: "0 0 0 3px var(--aura-petrol-500)" }, { boxShadow: "0 0 0 3px var(--aura-petrol-500)", offset: 0.7 }, { boxShadow: "0 0 0 3px transparent" }],
