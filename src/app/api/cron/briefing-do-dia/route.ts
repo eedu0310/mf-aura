@@ -78,7 +78,7 @@ export async function GET(request: Request) {
         titulo: briefing.resumo,
         mensagem: primeiros,
         tipo: "saudacao",
-        acao_url: "/meu-dia",
+        acao_url: "/meu-dia#seu-dia",
       });
       // Insert recusado contava como enviado: o diário dizia "12 enviados"
       // num dia em que ninguém recebeu nada.

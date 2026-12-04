@@ -100,7 +100,7 @@ async function cobrar(request: Request): Promise<Record<string, unknown>> {
         `Sua meta deste mês ainda não foi enviada para o gestor aprovar. ` +
         `Abra o Meu Dia e preencha o Compromisso do Mês.`,
       tipo: "compromisso",
-      acao_url: "/meu-dia",
+      acao_url: "/meu-dia#compromisso-do-mes",
     }));
 
   /*

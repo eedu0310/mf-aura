@@ -132,7 +132,7 @@ async function cobrar(request: Request): Promise<Record<string, unknown>> {
         titulo: TITULO_VENDEDOR,
         mensagem: `${itens.map((i) => i.texto).join(" ")} Abra o Meu Dia e responda o porquê.`,
         tipo: "alerta",
-        acao_url: "/meu-dia",
+        acao_url: "/meu-dia#cobranca-supervisora",
       };
     });
 

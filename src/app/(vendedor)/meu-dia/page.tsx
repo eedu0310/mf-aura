@@ -20,6 +20,7 @@ import { SeusAgentesCard } from "@/components/agentes/card-meu-dia";
 import { CompromissoMensalBanner } from "@/components/meu-dia/compromisso-mensal-banner";
 import { PedidosAvaliacaoCard } from "@/components/avaliacoes/pedidos-avaliacao-card";
 import { BriefingDoDia } from "@/components/meu-dia/briefing-do-dia";
+import { IrParaCard } from "@/components/meu-dia/ir-para-card";
 
 import { useAppData } from "@/lib/app-data-context";
 import { AuraInsightCard } from "@/components/aura/aura-insight-card";
@@ -237,15 +238,20 @@ export default function MeuDiaPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-6">
-        <BriefingDoDia />
+        {/* Os id são o destino dos avisos do sino (src/lib/ir-para-card.ts). */}
+        <div id="seu-dia" className="scroll-mt-20 rounded-xl empty:hidden">
+          <BriefingDoDia />
+        </div>
 
-        <CobrancaSupervisora />
+        <div id="cobranca-supervisora" className="scroll-mt-20 rounded-xl empty:hidden">
+          <CobrancaSupervisora />
+        </div>
 
         <AuraInsightCard pagina="meu-dia" />
 
         <PedidosAvaliacaoCard />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="space-y-2">
+          <div id="meta-do-mes" className="scroll-mt-20 space-y-2 rounded-xl">
             <MetaDoMesCard valor={metaValor} atingido={totalVendasMes} onDefinir={definirMeta} />
             {euNaEquipe && (
               <button
@@ -304,7 +310,9 @@ export default function MeuDiaPage() {
           </div>
         </section>
 
-        <CompromissoMensalBanner />
+        <div id="compromisso-do-mes" className="scroll-mt-20 rounded-xl empty:hidden">
+          <CompromissoMensalBanner />
+        </div>
 
         <Card>
           <TarefasInteligentes />
@@ -313,7 +321,9 @@ export default function MeuDiaPage() {
         <AuraSupervisorPanel />
 
         {/* Recomendações da equipe de agentes (some sozinho quando não há nenhuma). */}
-        <SeusAgentesCard />
+        <div id="seus-agentes" className="scroll-mt-20 rounded-xl empty:hidden">
+          <SeusAgentesCard />
+        </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <PanelCard icon={Calendar} titulo="Agenda de Hoje" acaoLabel="Ver agenda" acaoHref="/agenda">
@@ -399,7 +409,7 @@ export default function MeuDiaPage() {
             )}
           </PanelCard>
 
-          {missoesHabilitadas ? <PanelCard icon={ListChecks} titulo="Missões do Dia">
+          {missoesHabilitadas ? <div id="missoes-do-dia" className="scroll-mt-20 rounded-xl"><PanelCard icon={ListChecks} titulo="Missões do Dia">
             <ul className="flex flex-col divide-y divide-aura-mist">
               {missoes.map((missao) => (
                 <li key={missao.titulo} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
@@ -413,7 +423,7 @@ export default function MeuDiaPage() {
                 </li>
               ))}
             </ul>
-          </PanelCard> : null}
+          </PanelCard></div> : null}
 
           <PanelCard icon={Activity} titulo="Atividades Recentes" acaoLabel="Ver todas atividades" acaoHref="/atividades">
             {atividadesRecentes.length === 0 ? (
@@ -479,6 +489,7 @@ export default function MeuDiaPage() {
       </div>
       <AuraCoachPanel />
       </div>
+      <IrParaCard />
     </PageContainer>
   );
 }

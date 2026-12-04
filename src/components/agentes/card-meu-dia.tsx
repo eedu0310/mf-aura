@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bot, Check, Copy, Loader2, MessageCircle, Sparkles } from "lucide-react";
 import { Botao, Card, CardHeader, Selo, classeBotao, type Tom } from "@/components/ui";
+import { aoPedirCard } from "@/lib/ir-para-card";
 import { Janela, chamarApi } from "./comum";
 
 interface RecomendacaoBruta {
@@ -103,15 +104,25 @@ export function SeusAgentesCard() {
 
   useEffect(() => {
     let vivo = true;
-    chamarApi<{ recomendacoes?: RecomendacaoBruta[] }>("/api/aura/supervisao")
-      .then((d) => {
-        if (vivo) setItens(normalizar(Array.isArray(d?.recomendacoes) ? d.recomendacoes : []));
-      })
-      .catch(() => {
-        if (vivo) setItens([]);
-      });
+    const carregar = () =>
+      chamarApi<{ recomendacoes?: RecomendacaoBruta[] }>("/api/aura/supervisao")
+        .then((d) => {
+          if (vivo) setItens(normalizar(Array.isArray(d?.recomendacoes) ? d.recomendacoes : []));
+        })
+        .catch(() => {
+          // Falhou ao atualizar: fica a lista que já estava na tela.
+          if (vivo) setItens((atual) => atual ?? []);
+        });
+    void carregar();
+    // Veio pelo aviso do sino: busca o item novo (a tela pode estar aberta
+    // desde antes dele) e abre a lista toda, para ele não ficar escondido.
+    const parar = aoPedirCard("seus-agentes", () => {
+      setTodos(true);
+      void carregar();
+    });
     return () => {
       vivo = false;
+      parar();
     };
   }, []);
 

@@ -111,7 +111,7 @@ export async function montarBriefing(vendedorId: string): Promise<Briefing | nul
   const partes: string[] = [];
   if (compromissosHoje) partes.push(`${compromissosHoje} compromisso${compromissosHoje > 1 ? "s" : ""}`);
   if (followups) partes.push(`${followups} follow-up${followups > 1 ? "s" : ""}`);
-  if (pedidos) partes.push(`${pedidos} avaliação${pedidos > 1 ? "ões" : ""} para pedir`);
+  if (pedidos) partes.push(`${pedidos} ${pedidos > 1 ? "avaliações" : "avaliação"} para pedir`);
 
   const resumo = partes.length
     ? `Hoje: ${partes.join(", ")}.`

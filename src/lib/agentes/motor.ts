@@ -926,7 +926,7 @@ async function avisarPessoas(sb: SupabaseClient, pessoas: string[], agora: Date)
     }
     const { error } = await sb
       .from("notificacoes")
-      .insert({ vendedor_id: pessoa, titulo, mensagem, tipo: "agentes", acao_url: "/meu-dia" });
+      .insert({ vendedor_id: pessoa, titulo, mensagem, tipo: "agentes", acao_url: "/meu-dia#seus-agentes" });
     if (error) console.error("[agentes] aviso:", error.message);
     else avisados += 1;
   }

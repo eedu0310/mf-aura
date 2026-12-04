@@ -220,6 +220,7 @@ export async function aprovarCompromisso(compromissoId: string, feedbackGestor?:
     `Sua meta de ${rotuloDoMes(String(data[0].mes))} foi aprovada.` +
       (feedbackGestor ? ` Recado do gestor: ${feedbackGestor}` : ""),
     "meta_atingida",
+    "/meu-dia#meta-do-mes",
   );
 
   return true;
@@ -320,7 +321,7 @@ async function avisarVendedor(
   titulo: string,
   mensagem: string,
   tipo: "alerta" | "meta_atingida" | "compromisso",
-  acaoUrl = "/meu-dia",
+  acaoUrl = "/meu-dia#compromisso-do-mes",
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from("notificacoes")

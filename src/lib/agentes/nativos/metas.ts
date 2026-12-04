@@ -137,7 +137,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
         prioridade: PRIORIDADE[r.situacao],
         entidadeTipo: "perfil",
         entidadeId: v.id,
-        acaoUrl: "/meu-dia",
+        acaoUrl: "/meu-dia#meta-do-mes",
         expiraEmDias: 1,
       });
       for (const id of gestores.ids) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ChevronRight, Phone, Star, Sunrise, X } from "lucide-react";
+import { aoPedirCard } from "@/lib/ir-para-card";
 
 interface Item {
   tipo: "compromisso" | "followup" | "whatsapp" | "avaliacao";
@@ -37,6 +38,9 @@ const CHAVE = "aura:briefingVistoEm";
 export function BriefingDoDia() {
   const [briefing, setBriefing] = useState<Briefing | null>(null);
   const [fechado, setFechado] = useState(true);
+  // Clicou no aviso da manhã depois de ter fechado o resumo: reabre.
+  const [pedido, setPedido] = useState(false);
+  useEffect(() => aoPedirCard("seu-dia", () => setPedido(true)), []);
 
   useEffect(() => {
     let vivo = true;
@@ -69,6 +73,7 @@ export function BriefingDoDia() {
 
   function fechar() {
     setFechado(true);
+    setPedido(false);
     try {
       if (briefing) window.localStorage.setItem(CHAVE, briefing.dia);
     } catch {
@@ -76,7 +81,7 @@ export function BriefingDoDia() {
     }
   }
 
-  if (!briefing || fechado) return null;
+  if (!briefing || (fechado && !pedido)) return null;
 
   return (
     <section className="aura-card overflow-hidden" aria-label="Seu dia">

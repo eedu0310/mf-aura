@@ -31,6 +31,6 @@ export function useAvisoMissoes(): TarefaPendente | null {
     titulo: `Missões do dia · faltam ${faltam.length} de ${missoes.length}`,
     quando: faltam.map((m) => m.titulo).join(" · "),
     urgente: false,
-    href: "/meu-dia",
+    href: "/meu-dia#missoes-do-dia",
   };
 }
