@@ -27,6 +27,20 @@ interface Campanha {
   data_inicio: string | null;
   data_fim: string | null;
   created_at: string;
+  chave_externa: string | null;
+}
+
+/**
+ * A campanha entra no alerta "sem lead"?
+ *
+ * Só as cadastradas por gente. As que o supervisor do WhatsApp cria sozinho,
+ * uma por anúncio clicado (chave_externa), nascem "ativa" e ninguém encerra:
+ * o AURA não sabe quando o anúncio saiu do ar na Meta. 11/12/2026: o alerta
+ * dizia "A&G: 51 campanhas, LF: 61…" sem lead há 14 dias — quase todas
+ * anúncios antigos já desligados, e o gestor não tinha o que pausar.
+ */
+export function entraNoAlertaSemLead(c: Pick<Campanha, "chave_externa">): boolean {
+  return !c.chave_externa;
 }
 
 interface Postagem {
@@ -50,7 +64,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
     );
   const [campanhas, postagens, l1, l2, l3] = await Promise.all([
     lerTudo<Campanha>((de, ate) =>
-      sb.from("campanhas_marketing").select("id, empresa, nome, data_inicio, data_fim, created_at").eq("status", "ativa").order("id").range(de, ate),
+      sb.from("campanhas_marketing").select("id, empresa, nome, data_inicio, data_fim, created_at, chave_externa").eq("status", "ativa").order("id").range(de, ate),
     ),
     lerTudo<Postagem>((de, ate) =>
       sb
@@ -77,7 +91,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
   for (const c of campanhas) {
     const inicio = (c.data_inicio ?? c.created_at).slice(0, 10);
     if (c.data_fim && c.data_fim < hoje) daLoja(c.empresa).vencidas.push(c.nome);
-    else if (inicio <= corte && !comLead.has(c.id)) daLoja(c.empresa).semLead.push(c.nome);
+    else if (entraNoAlertaSemLead(c) && inicio <= corte && !comLead.has(c.id)) daLoja(c.empresa).semLead.push(c.nome);
   }
   for (const p of postagens) {
     if (p.status === "aguardando_aprovacao" && p.created_at.slice(0, 10) <= somarDias(hoje, -DIAS_ESPERANDO_APROVACAO)) {

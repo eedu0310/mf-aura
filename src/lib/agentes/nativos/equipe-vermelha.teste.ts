@@ -119,6 +119,9 @@ conferir("nunca rodou", cronAtrasado("backup", null, agora), "nunca");
 conferir("backup ontem 22h: ok", cronAtrasado("backup", "2026-11-24T22:00:00-03:00", agora), null);
 conferir("backup há 3 dias: parou", cronAtrasado("backup", "2026-11-22T22:00:00-03:00", agora), "parou");
 conferir("agentes há 2 h: parou", cronAtrasado("agentes", "2026-11-25T13:00:00-03:00", agora), "parou");
+// 11/12/2026: o sentinela roda 7h30 e 13h30 — a noite tem 18 h sem rodar e não é parada.
+conferir("sentinela da tarde anterior às 7h: ok", cronAtrasado("sentinela", "2026-11-24T13:30:00-03:00", new Date("2026-11-25T07:20:00-03:00")), null);
+conferir("sentinela sem rodar há um dia: parou", cronAtrasado("sentinela", "2026-11-24T07:30:00-03:00", new Date("2026-11-25T08:00:00-03:00")), "parou");
 conferir("cron que não está na lista", cronAtrasado("inventado", null, agora), null);
 
 // ---- erros parecidos contam uma vez

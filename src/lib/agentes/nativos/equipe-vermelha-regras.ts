@@ -304,7 +304,10 @@ export const INTERVALO_MAXIMO_DO_CRON_H: Record<string, number> = {
   agentes: 1,
   "repassar-leads": 1,
   assistentes: 1,
-  sentinela: 14,
+  // Roda às 7h30 e às 13h30: da tarde para a manhã seguinte são 18 h sem
+  // rodar. 11/12/2026: com 14 h o Caçador de Erros acusava "o cron sentinela
+  // parou" toda madrugada, com o cron funcionando.
+  sentinela: 20,
   backup: 26,
   "briefing-do-dia": 26,
   "supervisao-aura": 26,
