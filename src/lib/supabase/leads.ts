@@ -1,4 +1,6 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { todasAsLinhas } from "@/lib/supabase/todas-as-linhas";
+import { limitesDoMes } from "@/lib/leads/planilha-excel-regras";
 
 export type StatusLead =
   | "aguardando_sdr"
@@ -70,17 +72,43 @@ export async function listarLeads(): Promise<Lead[] | null> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return null;
 
-  const { data, error } = await supabase
-    .from("leads_recebidos")
-    .select("*")
-    .or(SO_LEADS_DE_VERDADE)
-    .order("created_at", { ascending: false });
-
-  if (error) {
+  // De mil em mil: o Supabase corta em 1000 linhas sem avisar. 14/12/2026: o
+  // relatório de atendimento (e o Excel dele) mostrava só os 1000 leads mais
+  // novos — "Tudo" e os meses antigos vinham faltando leads.
+  try {
+    const linhas = await todasAsLinhas<Record<string, unknown>>((de, ate) =>
+      supabase
+        .from("leads_recebidos")
+        .select("*")
+        .or(SO_LEADS_DE_VERDADE)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(de, ate),
+    );
+    return linhas.map(doBanco);
+  } catch (error) {
     console.error("Erro ao carregar leads:", error);
     return [];
   }
-  return (data ?? []).map(doBanco);
+}
+
+/** Todos os leads que chegaram no mês (fuso de São Paulo), para o Excel da Planilha de leads. */
+export async function listarLeadsDoMes(ano: number, mes: number): Promise<Lead[]> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return [];
+  const { de, ate } = limitesDoMes(ano, mes);
+  const linhas = await todasAsLinhas<Record<string, unknown>>((inicio, fim) =>
+    supabase
+      .from("leads_recebidos")
+      .select("*")
+      .or(SO_LEADS_DE_VERDADE)
+      .gte("created_at", de)
+      .lt("created_at", ate)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(inicio, fim),
+  );
+  return linhas.map(doBanco);
 }
 
 /** true = gravou. Antes engolia o erro e a tela mostrava a mudança sem nada salvo. */
@@ -274,15 +302,23 @@ export async function buscarAtividadesDosLeads(
   const blocos: string[][] = [];
   for (let i = 0; i < unicos.length; i += BLOCO) blocos.push(unicos.slice(i, i + BLOCO));
 
+  // Cada bloco também de mil em mil: 40 clientes antigos passam fácil de mil
+  // atividades, e o corte fazia lead atendido aparecer como "sem atendimento".
   const respostas = await Promise.all(
     blocos.map((ids) =>
-      supabase
-        .from("atividades")
-        .select("relacionamento_id, created_at, tipo, origem")
-        .in("relacionamento_id", ids)
-        .or("origem.is.null,origem.neq.whatsapp_ia")
-        .order("created_at", { ascending: true })
-        .limit(1000),
+      todasAsLinhas<Record<string, unknown>>((de, ate) =>
+        supabase
+          .from("atividades")
+          .select("id, relacionamento_id, created_at, tipo, origem")
+          .in("relacionamento_id", ids)
+          .or("origem.is.null,origem.neq.whatsapp_ia")
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(de, ate),
+      ).then(
+        (data) => ({ data, error: null as unknown }),
+        (error: unknown) => ({ data: [] as Record<string, unknown>[], error }),
+      ),
     ),
   );
   for (const { data, error } of respostas) {

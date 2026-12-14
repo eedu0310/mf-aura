@@ -6,6 +6,9 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Download, Filter, TrendingUp } from "lucide-react";
 import React from "react";
 import { EstadoVazio, StatCard, classeBotao } from "@/components/ui";
+import { listarLeadsDoMes } from "@/lib/supabase/leads";
+import { linhasDosLeads } from "@/lib/leads/planilha-excel-regras";
+import { avisar } from "@/lib/dialogo";
 
 interface DadosVendedor {
   usuario_nome: string;
@@ -24,6 +27,7 @@ export function PlanilhaLeadsDashboard() {
   const [mesSelecionado, setMesSelecionado] = useState(new Date().getMonth() + 1);
   const [anoSelecionado, setAnoSelecionado] = useState(new Date().getFullYear());
   const [vendedorFiltro, setVendedorFiltro] = useState("");
+  const [gerandoExcel, setGerandoExcel] = useState(false);
 
   const supabase = getSupabaseBrowserClient();
 
@@ -83,35 +87,66 @@ export function PlanilhaLeadsDashboard() {
     new Set(dadosFiltrados.map((d) => d.indicador))
   ).sort();
 
-  // Exportar para Excel
+  // Exportar para Excel.
+  // 14/12/2026: antes só copiava os totais por semana para a área de
+  // transferência, sem nenhum lead. Agora baixa um .xlsx com a tabela da tela
+  // (aba "Indicadores") e TODOS os leads do mês, um por linha (aba "Leads").
   async function exportarExcel() {
-    let csv = "Vendedor,";
+    if (!supabase || gerandoExcel) return;
+    setGerandoExcel(true);
+    try {
+      const [leads, { data: perfis }] = await Promise.all([
+        listarLeadsDoMes(anoSelecionado, mesSelecionado),
+        supabase.from("profiles").select("id, nome"),
+      ]);
+      const nomes = new Map(((perfis ?? []) as { id: string; nome: string | null }[]).map((p) => [p.id, p.nome ?? "—"]));
+      const linhasLeads = linhasDosLeads(leads, nomes, vendedorFiltro);
 
-    indicadores.forEach((ind) => {
-      csv += `"${ind} (S1)","${ind} (S2)","${ind} (S3)","${ind} (S4)","${ind} (Total)",`;
-    });
-
-    csv = csv.slice(0, -1) + "\n";
-
-    Object.entries(agrupado).forEach(([vendedor, items]) => {
-      csv += `"${vendedor}",`;
-
-      indicadores.forEach((ind) => {
-        const item = items[ind];
-        if (item) {
-          const total = item.semana1 + item.semana2 + item.semana3 + item.semana4;
-          csv += `${item.semana1},${item.semana2},${item.semana3},${item.semana4},${total},`;
-        } else {
-          csv += "0,0,0,0,0,";
+      const linhasIndicadores = Object.entries(agrupado).map(([vendedor, items]) => {
+        const linha: Record<string, string | number> = { Vendedor: vendedor };
+        for (const ind of indicadores) {
+          const item = items[ind];
+          const s = item ? [item.semana1, item.semana2, item.semana3, item.semana4] : [0, 0, 0, 0];
+          s.forEach((v, i) => (linha[`${ind} (S${i + 1})`] = v));
+          linha[`${ind} (Total)`] = s.reduce((x, y) => x + y, 0);
         }
+        return linha;
       });
 
-      csv = csv.slice(0, -1) + "\n";
-    });
+      const ExcelJS = (await import("exceljs")).default;
+      const wb = new ExcelJS.Workbook();
+      wb.creator = "AURA · Grupo MF";
+      const aba = (nome: string, linhas: Record<string, string | number>[], vazio: string) => {
+        const ws = wb.addWorksheet(nome);
+        if (!linhas.length) {
+          ws.addRow([vazio]);
+          return;
+        }
+        ws.columns = Object.keys(linhas[0]).map((k) => ({ header: k, key: k, width: k === "Primeira mensagem" ? 60 : 20 }));
+        ws.addRows(linhas);
+        ws.getRow(1).font = { bold: true };
+        ws.views = [{ state: "frozen", ySplit: 1 }];
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } };
+      };
+      aba("Leads", linhasLeads, "Nenhum lead chegou neste mês.");
+      aba("Indicadores", linhasIndicadores, "Nenhum indicador preenchido neste mês.");
 
-    // Copiar para clipboard
-    await navigator.clipboard.writeText(csv);
-    alert("✅ Dados copiados para clipboard! Cole no Excel.");
+      const buffer = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(
+        new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `planilha-de-leads-${anoSelecionado}-${String(mesSelecionado).padStart(2, "0")}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+      avisar(`Excel baixado com ${linhasLeads.length} ${linhasLeads.length === 1 ? "lead" : "leads"}.`, "sucesso");
+    } catch (erro) {
+      console.error("Erro ao gerar o Excel da planilha de leads:", erro);
+      avisar("Não deu para gerar o Excel. Tente de novo.", "erro");
+    } finally {
+      setGerandoExcel(false);
+    }
   }
 
   return (
@@ -165,9 +200,9 @@ export function PlanilhaLeadsDashboard() {
             />
           </div>
 
-          <button onClick={exportarExcel} className={classeBotao("secundario", "md", "ml-auto")}>
+          <button onClick={exportarExcel} disabled={gerandoExcel} className={classeBotao("secundario", "md", "ml-auto")}>
             <Download size={15} className="text-aura-success" />
-            Exportar Excel
+            {gerandoExcel ? "Gerando Excel..." : "Exportar Excel"}
           </button>
         </div>
       </div>
