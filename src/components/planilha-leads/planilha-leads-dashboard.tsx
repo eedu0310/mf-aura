@@ -9,6 +9,7 @@ import { EstadoVazio, StatCard, classeBotao } from "@/components/ui";
 import { listarLeadsDoMes } from "@/lib/supabase/leads";
 import { linhasDosLeads } from "@/lib/leads/planilha-excel-regras";
 import { avisar } from "@/lib/dialogo";
+import { abaFormatada, baixarPlanilha, COR_SITUACAO_EXCEL } from "@/lib/excel-formatado";
 
 interface DadosVendedor {
   usuario_nome: string;
@@ -116,30 +117,23 @@ export function PlanilhaLeadsDashboard() {
       const ExcelJS = (await import("exceljs")).default;
       const wb = new ExcelJS.Workbook();
       wb.creator = "AURA · Grupo MF";
-      const aba = (nome: string, linhas: Record<string, string | number>[], vazio: string) => {
-        const ws = wb.addWorksheet(nome);
-        if (!linhas.length) {
-          ws.addRow([vazio]);
-          return;
-        }
-        ws.columns = Object.keys(linhas[0]).map((k) => ({ header: k, key: k, width: k === "Primeira mensagem" ? 60 : 20 }));
-        ws.addRows(linhas);
-        ws.getRow(1).font = { bold: true };
-        ws.views = [{ state: "frozen", ySplit: 1 }];
-        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } };
-      };
-      aba("Leads", linhasLeads, "Nenhum lead chegou neste mês.");
-      aba("Indicadores", linhasIndicadores, "Nenhum indicador preenchido neste mês.");
-
-      const buffer = await wb.xlsx.writeBuffer();
-      const url = URL.createObjectURL(
-        new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `planilha-de-leads-${anoSelecionado}-${String(mesSelecionado).padStart(2, "0")}.xlsx`;
-      link.click();
-      URL.revokeObjectURL(url);
+      const nomeMes = new Date(anoSelecionado, mesSelecionado - 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      const filtro = vendedorFiltro.trim() ? ` · vendedor: ${vendedorFiltro.trim()}` : "";
+      const gerado = `Gerado em ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}`;
+      abaFormatada(wb, "Leads", linhasLeads, {
+        titulo: `Leads de ${nomeMes}`,
+        subtitulo: `${linhasLeads.length} ${linhasLeads.length === 1 ? "lead" : "leads"}${filtro} · ${gerado}`,
+        quebrar: ["Primeira mensagem"],
+        corDoTexto: (coluna, valor) => (coluna === "Situação" ? COR_SITUACAO_EXCEL[String(valor)] ?? null : null),
+        vazio: "Nenhum lead chegou neste mês.",
+      });
+      abaFormatada(wb, "Indicadores", linhasIndicadores, {
+        titulo: `Indicadores de leads — ${nomeMes}`,
+        subtitulo: `S1 a S4 = semanas do mês${filtro} · ${gerado}`,
+        linhaDeTotal: true,
+        vazio: "Nenhum indicador preenchido neste mês.",
+      });
+      await baixarPlanilha(wb, `planilha-de-leads-${anoSelecionado}-${String(mesSelecionado).padStart(2, "0")}`);
       avisar(`Excel baixado com ${linhasLeads.length} ${linhasLeads.length === 1 ? "lead" : "leads"}.`, "sucesso");
     } catch (erro) {
       console.error("Erro ao gerar o Excel da planilha de leads:", erro);

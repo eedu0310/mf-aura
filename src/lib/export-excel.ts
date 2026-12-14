@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { abaFormatada, type Valor } from "@/lib/excel-formatado";
 
 export interface DadosExportacao {
   nomePlanilha: string;
@@ -18,21 +19,19 @@ async function baixarWorkbook(workbook: ExcelJS.Workbook, nomeArquivo: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * 14/12/2026: cada aba sai formatada (título, cabeçalho na cor do AURA,
+ * zebra, bordas, largura certa, filtro) — antes era a tabela crua.
+ */
 export async function exportarExcel(
   planilhas: DadosExportacao[],
   nomeArquivo = "relatorio.xlsx",
 ) {
   const workbook = new ExcelJS.Workbook();
+  workbook.creator = "AURA · Grupo MF";
+  const gerado = `Gerado em ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}`;
   for (const { nomePlanilha, dados } of planilhas) {
-    const worksheet = workbook.addWorksheet(nomePlanilha.slice(0, 31));
-    if (dados.length === 0) continue;
-    worksheet.columns = Object.keys(dados[0]).map((key) => ({
-      header: key,
-      key,
-      width: 20,
-    }));
-    worksheet.addRows(dados);
-    worksheet.getRow(1).font = { bold: true };
+    abaFormatada(workbook, nomePlanilha, dados as Record<string, Valor>[], { titulo: nomePlanilha, subtitulo: gerado });
   }
   await baixarWorkbook(workbook, nomeArquivo.replace(/\.xlsx$/i, ""));
 }
