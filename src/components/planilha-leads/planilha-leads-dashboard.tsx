@@ -7,7 +7,7 @@ import { Download, Filter, TrendingUp } from "lucide-react";
 import React from "react";
 import { EstadoVazio, StatCard, classeBotao } from "@/components/ui";
 import { listarLeadsDoMes } from "@/lib/supabase/leads";
-import { linhasDosLeads } from "@/lib/leads/planilha-excel-regras";
+import { linhasDosLeads, resumoDosLeads } from "@/lib/leads/planilha-excel-regras";
 import { avisar } from "@/lib/dialogo";
 import { abaFormatada, baixarPlanilha, COR_SITUACAO_EXCEL } from "@/lib/excel-formatado";
 
@@ -120,13 +120,33 @@ export function PlanilhaLeadsDashboard() {
       const nomeMes = new Date(anoSelecionado, mesSelecionado - 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
       const filtro = vendedorFiltro.trim() ? ` · vendedor: ${vendedorFiltro.trim()}` : "";
       const gerado = `Gerado em ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}`;
-      abaFormatada(wb, "Leads", linhasLeads, {
+      // 14/12/2026: separado por loja e por vendedor, a pedido do gestor —
+      // um resumo de cada, a lista completa e uma aba com os leads de cada loja.
+      const situacaoColorida = (coluna: string, valor: unknown) =>
+        coluna === "Situação" ? COR_SITUACAO_EXCEL[String(valor)] ?? null : null;
+      const resumoSub = `Quantos leads e em que situação${filtro} · ${gerado}`;
+      abaFormatada(wb, "Por loja", resumoDosLeads(linhasLeads, ["Loja"]), {
+        titulo: `Leads por loja — ${nomeMes}`, subtitulo: resumoSub, linhaDeTotal: true, vazio: "Nenhum lead chegou neste mês.",
+      });
+      abaFormatada(wb, "Por vendedor", resumoDosLeads(linhasLeads, ["Vendedor", "Loja"]), {
+        titulo: `Leads por vendedor — ${nomeMes}`, subtitulo: resumoSub, linhaDeTotal: true, vazio: "Nenhum lead chegou neste mês.",
+      });
+      abaFormatada(wb, "Todos os leads", linhasLeads, {
         titulo: `Leads de ${nomeMes}`,
         subtitulo: `${linhasLeads.length} ${linhasLeads.length === 1 ? "lead" : "leads"}${filtro} · ${gerado}`,
         quebrar: ["Primeira mensagem"],
-        corDoTexto: (coluna, valor) => (coluna === "Situação" ? COR_SITUACAO_EXCEL[String(valor)] ?? null : null),
+        corDoTexto: situacaoColorida,
         vazio: "Nenhum lead chegou neste mês.",
       });
+      for (const loja of [...new Set(linhasLeads.map((l) => l.Loja))].sort()) {
+        const daLoja = linhasLeads.filter((l) => l.Loja === loja);
+        abaFormatada(wb, loja || "Sem loja", daLoja, {
+          titulo: `${loja || "Sem loja"} — leads de ${nomeMes}`,
+          subtitulo: `${daLoja.length} ${daLoja.length === 1 ? "lead" : "leads"}${filtro} · ${gerado}`,
+          quebrar: ["Primeira mensagem"],
+          corDoTexto: situacaoColorida,
+        });
+      }
       abaFormatada(wb, "Indicadores", linhasIndicadores, {
         titulo: `Indicadores de leads — ${nomeMes}`,
         subtitulo: `S1 a S4 = semanas do mês${filtro} · ${gerado}`,

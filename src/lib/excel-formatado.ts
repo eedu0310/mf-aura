@@ -63,7 +63,8 @@ export function abaFormatada(
   linhas: Record<string, Valor>[],
   opcoes: OpcoesDaTabela = {},
 ): Worksheet {
-  const ws = wb.addWorksheet(nome.slice(0, 31), {
+  // O Excel não aceita : \ / ? * [ ] no nome da aba, nem mais de 31 letras.
+  const ws = wb.addWorksheet(nome.replace(/[:\\/?*[\]]/g, " ").slice(0, 31) || "Aba", {
     pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
     properties: { defaultRowHeight: 18 },
   });

@@ -1,7 +1,7 @@
 /**
  * Testes do Excel da Planilha de leads (sem banco).
  */
-import { limitesDoMes, linhasDosLeads, type LeadDaPlanilha } from "./planilha-excel-regras";
+import { limitesDoMes, linhasDosLeads, resumoDosLeads, type LeadDaPlanilha } from "./planilha-excel-regras";
 
 let falhas = 0;
 function igual(real: unknown, esperado: unknown, oque: string) {
@@ -31,5 +31,10 @@ igual(todas[0]["Situação"], "Perdido", "situação em português");
 igual(todas[1].Vendedor, "Sem vendedor", "lead sem vendedor");
 igual(todas[2]["Chegou em"], "01/12/2026, 00:30", "data no fuso de São Paulo");
 igual(linhasDosLeads(leads, nomes, "cris").map((l) => l.Nome), ["Velho"], "filtro do vendedor da tela");
+
+const porLoja = resumoDosLeads(todas, ["Loja"]);
+igual(porLoja, [{ Loja: "LF Lareiras", Leads: 3, "Aguardando atendimento": 1, "Com o vendedor": 1, Perdido: 1 }], "resumo por loja conta cada situação");
+const porVend = resumoDosLeads(todas, ["Vendedor", "Loja"]);
+igual(porVend.map((r) => [r.Vendedor, r.Leads]), [["Cristian", 1], ["Sem vendedor", 1], ["Tatiane", 1]], "resumo por vendedor");
 
 if (falhas) process.exit(1);

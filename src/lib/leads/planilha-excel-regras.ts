@@ -84,3 +84,36 @@ export function linhasDosLeads(
       "Primeira mensagem": (l.mensagemInicial ?? "").slice(0, 500),
     }));
 }
+
+const SITUACOES_NA_ORDEM = ["Aguardando atendimento", "Com o SDR", "Com o vendedor", "Respondido", "Lead frio", "Perdido"];
+
+/**
+ * Resumo das linhas por loja ou por vendedor: quantos leads e quantos em
+ * cada situação. 14/12/2026: o gestor pediu a planilha separada por loja e
+ * por vendedor. Só entram as colunas de situação que aparecem no mês.
+ */
+export function resumoDosLeads(
+  linhas: Record<string, string>[],
+  por: ("Loja" | "Vendedor")[],
+): Record<string, string | number>[] {
+  const presentes = SITUACOES_NA_ORDEM.filter((s) => linhas.some((l) => l["Situação"] === s));
+  const outras = [...new Set(linhas.map((l) => l["Situação"]))].filter((s) => s && !SITUACOES_NA_ORDEM.includes(s));
+  const colunas = [...presentes, ...outras];
+  const grupos = new Map<string, Record<string, string | number>>();
+  for (const l of linhas) {
+    const chave = por.map((p) => l[p]).join("\u0000");
+    let g = grupos.get(chave);
+    if (!g) {
+      g = {};
+      for (const p of por) g[p] = l[p];
+      g.Leads = 0;
+      for (const c of colunas) g[c] = 0;
+      grupos.set(chave, g);
+    }
+    g.Leads = (g.Leads as number) + 1;
+    g[l["Situação"]] = ((g[l["Situação"]] as number) ?? 0) + 1;
+  }
+  return [...grupos.values()].sort(
+    (a, b) => (b.Leads as number) - (a.Leads as number) || por.map((p) => String(a[p])).join().localeCompare(por.map((p) => String(b[p])).join()),
+  );
+}
