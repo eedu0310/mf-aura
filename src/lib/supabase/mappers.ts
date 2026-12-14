@@ -59,6 +59,7 @@ export function relacionamentoDoBanco(
     parceriaMotivo: texto(linha.parceria_motivo) ?? null,
     criadoEm: texto(linha.created_at),
     atualizado: texto(linha.updated_at),
+    tags: Array.isArray(linha.tags) ? (linha.tags as string[]) : [],
   };
 }
 

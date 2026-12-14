@@ -28,6 +28,8 @@ const classe = (r: RelFollowup, ops: OpFollowup[] = []) => classificarFollowup(r
 
 console.log("--- vencido ---");
 ok("próximo contato há 3 dias = vencido", classe(rel({ proximo_contato_em: iso(3) }))?.tipo, "vencido");
+ok("marcado como lead frio pelo vendedor: não cobra", classe(rel({ proximo_contato_em: iso(3), tags: ["Lead frio"] })), null);
+ok("marcado como pós-venda: não cobra nem com negócio aberto", classe(rel({ tags: ["Pós-venda"] }), [op({})]), null);
 ok("conta os dias de atraso", classe(rel({ proximo_contato_em: iso(3) }))?.dias, 3);
 ok("marcado para hoje cedo (meio dia de folga) não vence", classe(rel({ proximo_contato_em: iso(0.3) })), null);
 ok("marcado para amanhã: nada a cobrar", classe(rel({ proximo_contato_em: iso(-1) }), [op({})]), null);

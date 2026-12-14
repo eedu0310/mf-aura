@@ -7,7 +7,6 @@ import {
   listarLeads,
   marcarLeadRespondido,
   marcarLeadPerdido,
-  marcarLeadFrio,
   excluirLead,
   buscarDiasSemAtividade,
   buscarNomesDosVendedores,
@@ -20,6 +19,7 @@ import { RelatorioAtendimento } from "@/components/leads/relatorio-atendimento";
 import { EstadoVazio, PageContainer, PageHeader, Segmentado, classeBotao } from "@/components/ui";
 import { RecadoDoLead } from "@/components/leads/recado-do-lead";
 import { confirmar, perguntar } from "@/lib/dialogo";
+import { decidirLead } from "@/lib/leads/decidir-lead";
 
 const STATUS_LABEL: Record<StatusLead, string> = {
   aguardando_sdr: "Aguardando distribuição",
@@ -130,7 +130,9 @@ export default function LeadsPage() {
   async function esfriar(lead: Lead) {
     const anterior = lead.status;
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status: "lead_frio" } : l)));
-    const ok = await marcarLeadFrio(lead.id, lead.respondidoEm);
+    // 14/12/2026: pela decisão completa (fila, conversa do WhatsApp, cadastro e
+    // funil). Antes só mudava a fila e o aviso de "lead não atendido" seguia.
+    const ok = await decidirLead("lead_frio", { leadId: lead.id }).then(() => true, () => false);
     if (!ok) {
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status: anterior } : l)));
       window.alert("Não consegui marcar como lead frio. Tente de novo.");

@@ -107,7 +107,7 @@ async function analisarVendedor(supabase: SupabaseClient, vendedor: Vendedor) {
   const [relacionamentos, oportunidades, atividades] = await Promise.all([
     supabase
       .from("relacionamentos")
-      .select("id,nome,proximo_contato_em,ultimo_contato_em,created_at")
+      .select("id,nome,proximo_contato_em,ultimo_contato_em,created_at,tags")
       .eq("owner_id", vendedor.id)
       .eq("empresa", vendedor.empresa),
     supabase
@@ -162,7 +162,8 @@ async function analisarVendedor(supabase: SupabaseClient, vendedor: Vendedor) {
    * mostrava, e quase nunca achava follow-up vencido.
    */
   const agoraMs = Date.now();
-  const comoContato = (r: { proximo_contato_em: string | null; ultimo_contato_em: string | null; created_at: string | null }) => ({
+  const comoContato = (r: { proximo_contato_em: string | null; ultimo_contato_em: string | null; created_at: string | null; tags?: string[] | null }) => ({
+    tags: r.tags ?? [],
     proximoContatoEm: r.proximo_contato_em ?? undefined,
     ultimoContatoEm: r.ultimo_contato_em ?? undefined,
     criadoEm: r.created_at ?? undefined,

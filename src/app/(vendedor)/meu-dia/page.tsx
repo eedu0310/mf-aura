@@ -21,6 +21,7 @@ import { CompromissoMensalBanner } from "@/components/meu-dia/compromisso-mensal
 import { PedidosAvaliacaoCard } from "@/components/avaliacoes/pedidos-avaliacao-card";
 import { BriefingDoDia } from "@/components/meu-dia/briefing-do-dia";
 import { IrParaCard } from "@/components/meu-dia/ir-para-card";
+import { FollowupItem } from "@/components/meu-dia/followup-item";
 
 import { useAppData } from "@/lib/app-data-context";
 import { AuraInsightCard } from "@/components/aura/aura-insight-card";
@@ -67,7 +68,10 @@ const CORES_TIPO: Record<string, string> = {
 };
 
 export default function MeuDiaPage() {
-  const { oportunidades, atividades, vendas, relacionamentos, funil, meuId } = useAppData();
+  const { oportunidades, atividades, vendas, relacionamentos, funil, meuId, recarregar } = useAppData();
+  // Clientes que o vendedor acabou de decidir no card de follow-ups: somem na
+  // hora, antes de os dados voltarem do banco.
+  const [decididos, setDecididos] = useState<Set<string>>(() => new Set());
 
   const [compromissosHoje, setCompromissosHoje] = useState<Compromisso[]>([]);
   const [posicaoRanking, setPosicaoRanking] = useState<number | null>(null);
@@ -176,6 +180,7 @@ export default function MeuDiaPage() {
    */
   const agoraMs = Date.now();
   const precisamDeAtencao = relacionamentos
+    .filter((r) => !decididos.has(r.id))
     .map((relacionamento) => {
       const vencido = followupVencido(relacionamento, agoraMs);
       const dias = diasSemContato(relacionamento, agoraMs);
@@ -393,17 +398,16 @@ export default function MeuDiaPage() {
             ) : (
               <ul className="flex flex-col divide-y divide-aura-mist">
                 {precisamDeAtencao.map(({ relacionamento, vencido, dias }) => (
-                  <li key={relacionamento.id}>
-                    <Link href={`/relacionamentos?id=${encodeURIComponent(relacionamento.id)}`} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 hover:opacity-70">
-                      <div>
-                        <p className="text-sm font-medium text-aura-graphite">{relacionamento.nome}</p>
-                        <p className="text-xs text-aura-graphite-soft">{relacionamento.categoria}</p>
-                      </div>
-                      <span className={`shrink-0 text-xs font-medium ${vencido ? "text-aura-danger" : "text-aura-warning"}`}>
-                        {vencido ? "Follow-up vencido" : `Esfriando · ${dias ?? 15} dias`}
-                      </span>
-                    </Link>
-                  </li>
+                  <FollowupItem
+                    key={relacionamento.id}
+                    relacionamento={relacionamento}
+                    vencido={vencido}
+                    dias={dias}
+                    onDecidido={(id) => {
+                      setDecididos((s) => new Set(s).add(id));
+                      recarregar();
+                    }}
+                  />
                 ))}
               </ul>
             )}

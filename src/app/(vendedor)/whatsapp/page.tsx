@@ -44,6 +44,7 @@ import {
   type WaState,
 } from "@/components/whatsapp-web/types";
 import { confirmar } from "@/lib/dialogo";
+import { decidirLead } from "@/lib/leads/decidir-lead";
 
 type Filtro = "tudo" | "nao_lidas" | "leads" | "alertas";
 
@@ -159,6 +160,7 @@ export default function WhatsAppPage() {
   const [buscaDestino, setBuscaDestino] = useState("");
   const [enviandoEncaminhar, setEnviandoEncaminhar] = useState(false);
   const [avisoAcao, setAvisoAcao] = useState<string | null>(null);
+  const [marcandoAtendido, setMarcandoAtendido] = useState(false);
   const [abaVisivel, setAbaVisivel] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const colarNoFim = useRef(true);
@@ -414,6 +416,28 @@ export default function WhatsAppPage() {
       loadState();
     } catch (e: any) {
       setAvisoAcao(e?.message ?? "Não consegui marcar como não lida.");
+    }
+  }
+
+  /**
+   * "Já atendi": o vendedor respondeu pelo WhatsApp do celular, ligou ou
+   * atendeu na loja. Tira a conversa de "esperando resposta" e fecha o lead
+   * na fila (14/12/2026). Mensagem nova do cliente volta a acender o alerta.
+   */
+  async function marcarAtendido() {
+    if (!selectedChatId || marcandoAtendido) return;
+    setAvisoAcao(null);
+    setMarcandoAtendido(true);
+    try {
+      const msg = await decidirLead("atendido", { chat: selectedChatId });
+      setAvisoAcao(msg);
+      loadState();
+      loadMessages(selectedChatId);
+      loadLead(selectedChatId);
+    } catch (e: any) {
+      setAvisoAcao(e?.message ?? "Não consegui marcar como atendido.");
+    } finally {
+      setMarcandoAtendido(false);
     }
   }
 
@@ -868,6 +892,16 @@ export default function WhatsAppPage() {
               <p className="truncate text-xs text-wa-text-2">{selectedChat.hasName ? formatPhone(selectedChat.phone) : "Contato do WhatsApp"}</p>
             </div>
             <SeletorEtapa etapa={etapaAtual} onEscolher={mudarEtapa} ocupado={mudandoEtapa} funil={funilDaLoja} />
+            <button
+              type="button"
+              onClick={marcarAtendido}
+              disabled={marcandoAtendido}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-wa-icon transition hover:bg-wa-icon-hover disabled:opacity-50"
+              title="Já atendi este cliente (pelo celular, ligação ou na loja): sai dos alertas"
+            >
+              <CheckCheck className="h-5 w-5" />
+              <span className="hidden sm:inline">{marcandoAtendido ? "Salvando..." : "Já atendi"}</span>
+            </button>
             <button
               type="button"
               onClick={deixarNaoLida}

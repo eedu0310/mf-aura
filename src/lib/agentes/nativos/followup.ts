@@ -21,7 +21,7 @@
 import type { Achado, ContextoAgente, DefinicaoAgente, MensagemEscritorio, Prioridade, ResultadoAgente } from "../tipos";
 import type { EtapaFunil } from "@/lib/funil";
 import { acharEtapa } from "@/lib/funil";
-import { diasSemContato, followupVencido } from "@/lib/relacionamento-atencao";
+import { diasSemContato, followupVencido, semCobranca } from "@/lib/relacionamento-atencao";
 import {
   anotar, chaveDe, DIA_MS, formatarMoeda, funilDe, funisDasLojas, haDias, lerTudo, limitarPorPessoa,
   negocioEmAberto, num, plural, responsaveisDaLoja, resumosPorGestor,
@@ -34,6 +34,8 @@ export interface RelFollowup {
   nome: string;
   categoria: string | null;
   proximo_contato_em: string | null;
+  /** "Lead frio" / "Pós-venda": o vendedor disse que não se cobra mais. */
+  tags?: string[] | null;
   ultimo_contato_em: string | null;
   created_at: string;
   observacao?: string | null;
@@ -80,6 +82,8 @@ export function classificarFollowup(
   funil: EtapaFunil[],
   agora: number,
 ): ItemFollowup | null {
+  // O vendedor marcou como lead frio ou pós-venda: não se cobra mais (14/12/2026).
+  if (semCobranca(rel)) return null;
   const valorAberto = ops.reduce((s, o) => s + (Number(o.valor) || 0), 0);
   let etapa: string | null = null;
   let etapaOrdem = 0;
@@ -181,7 +185,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
     lerTudo<RelFollowup>((de, ate) =>
       sb
         .from("relacionamentos")
-        .select("id, owner_id, empresa, nome, categoria, proximo_contato_em, ultimo_contato_em, created_at, observacao")
+        .select("id, owner_id, empresa, nome, categoria, proximo_contato_em, ultimo_contato_em, created_at, observacao, tags")
         .order("id")
         .range(de, ate),
     ),

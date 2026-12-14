@@ -212,6 +212,8 @@ export interface Relacionamento {
   parceriaMotivo?: string | null;
   criadoEm?: string;
   atualizado?: string;
+  /** Etiquetas do cadastro. "Lead frio" e "Pós-venda" tiram o contato das cobranças. */
+  tags?: string[];
 }
 
 export interface Lead {
