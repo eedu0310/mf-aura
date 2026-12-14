@@ -14,12 +14,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { administra, getEmpresaAutenticada } from "@/lib/auth-empresa";
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
+import { todasAsLinhas } from "@/lib/supabase/todas-as-linhas";
+import { lojaDoRelatorio, TODAS_AS_LOJAS } from "@/lib/relatorios/loja-regras";
+import { NOMES_EMPRESAS } from "@/lib/companies";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface Laudo {
   vendedor_id: string;
+  empresa: string | null;
   cliente: string | null;
   resultado: "fechado" | "perdido";
   valor: number | null;
@@ -84,23 +88,31 @@ export async function GET(req: NextRequest) {
   const dias = Math.min(90, Math.max(1, Number(req.nextUrl.searchParams.get("dias")) || 7));
   const desde = new Date(Date.now() - dias * 86400e3).toISOString();
 
-  const pedida = req.nextUrl.searchParams.get("loja");
-  const loja = eu.gestor_mestre && pedida ? pedida : eu.empresa;
+  // Mestre vê as quatro lojas (padrão) ou escolhe uma; gestor de loja só a
+  // dele (src/lib/relatorios/loja-regras.ts).
+  const mestre = eu.gestor_mestre === true && eu.gestor_aprovado === true;
+  const loja = lojaDoRelatorio({ mestre, lojaPropria: eu.empresa as string | null, pedida: req.nextUrl.searchParams.get("loja") });
+  const todas = loja === TODAS_AS_LOJAS;
 
-  const [{ data: laudos }, { data: pessoas }] = await Promise.all([
-    sb
-      .from("aura_feedback_fechamento")
-      .select(
-        "vendedor_id, cliente, resultado, valor, origem_lead, resumo, acertos, erros, etapas_puladas, ponto_fraco, criado_em",
-      )
-      .eq("empresa", loja)
-      .gte("criado_em", desde)
-      .order("criado_em", { ascending: false }),
-    sb.from("profiles").select("id, nome, cargo").eq("empresa", loja),
+  const [laudos, { data: pessoas }] = await Promise.all([
+    todasAsLinhas<Laudo>((de, ate) => {
+      let q = sb
+        .from("aura_feedback_fechamento")
+        .select(
+          "id, vendedor_id, empresa, cliente, resultado, valor, origem_lead, resumo, acertos, erros, etapas_puladas, ponto_fraco, criado_em",
+        )
+        .gte("criado_em", desde);
+      if (!todas) q = q.eq("empresa", loja);
+      return q.order("criado_em", { ascending: false }).order("id", { ascending: true }).range(de, ate);
+    }),
+    todas
+      ? sb.from("profiles").select("id, nome, cargo, empresa")
+      : sb.from("profiles").select("id, nome, cargo, empresa").eq("empresa", loja),
   ]);
 
-  const lista = (laudos ?? []) as Laudo[];
+  const lista = laudos;
   const nome = new Map((pessoas ?? []).map((p) => [p.id as string, p.nome as string]));
+  const lojaDe = new Map((pessoas ?? []).map((p) => [p.id as string, (p.empresa as string) ?? ""]));
 
   // Por vendedor
   const ids = [...new Set(lista.map((l) => l.vendedor_id))];
@@ -114,6 +126,7 @@ export async function GET(req: NextRequest) {
       return {
         id,
         nome: nome.get(id) ?? "Sem nome",
+        loja: lojaDe.get(id) || meus[0]?.empresa || "",
         decididos: meus.length,
         fechou: fechou.length,
         perdeu: perdeu.length,
@@ -137,6 +150,8 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     loja,
+    // A tela mostra o seletor de loja só para quem pode escolher.
+    lojas: mestre ? NOMES_EMPRESAS : [],
     dias,
     desde,
     totais: {
@@ -155,6 +170,7 @@ export async function GET(req: NextRequest) {
     // Os laudos em si, para o gestor abrir caso a caso quando quiser.
     fechamentos: lista.slice(0, 50).map((l) => ({
       vendedor: nome.get(l.vendedor_id) ?? "Sem nome",
+      loja: l.empresa ?? "",
       cliente: l.cliente,
       resultado: l.resultado,
       valor: l.valor,

@@ -21,6 +21,7 @@ interface Contagem {
 interface Vendedor {
   id: string;
   nome: string;
+  loja: string;
   decididos: number;
   fechou: number;
   perdeu: number;
@@ -35,6 +36,8 @@ interface Vendedor {
 
 interface Resposta {
   loja: string;
+  /** Lojas que dá para escolher (só o gestor mestre recebe a lista). */
+  lojas: string[];
   dias: number;
   totais: {
     decididos: number;
@@ -74,16 +77,19 @@ const PERIODOS = [
 
 export function RelatorioSemanalTab() {
   const [dias, setDias] = useState(7);
+  // 14/12/2026: o mestre via só a loja do perfil (MF, quase sem fechamento
+  // pelo CRM) e a aba parecia quebrada. Agora começa em "todas" e escolhe.
+  const [loja, setLoja] = useState("todas");
   const [dados, setDados] = useState<Resposta | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
 
-  const carregar = useCallback(async (d: number) => {
+  const carregar = useCallback(async (d: number, l: string) => {
     setCarregando(true);
     setErro(null);
     try {
-      const r = await fetch(`/api/gestor/relatorio-semanal?dias=${d}`);
+      const r = await fetch(`/api/gestor/relatorio-semanal?dias=${d}&loja=${encodeURIComponent(l)}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j?.erro ?? "Não foi possível carregar.");
       setDados(j);
@@ -95,8 +101,8 @@ export function RelatorioSemanalTab() {
   }, []);
 
   useEffect(() => {
-    void carregar(dias);
-  }, [carregar, dias]);
+    void carregar(dias, loja);
+  }, [carregar, dias, loja]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -104,12 +110,29 @@ export function RelatorioSemanalTab() {
         <p className="text-sm text-aura-graphite-soft">
           Fechamentos, perdas e o padrão de erro de cada vendedor.
         </p>
+        <div className="flex flex-wrap items-center gap-2">
+        {dados && dados.lojas?.length > 0 && (
+          <select
+            aria-label="Loja"
+            value={loja}
+            onChange={(e) => setLoja(e.target.value)}
+            className="aura-input w-auto"
+          >
+            <option value="todas">Todas as lojas</option>
+            {dados.lojas.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        )}
         <Segmentado
           rotulo="Período"
           opcoes={PERIODOS.map((p) => ({ valor: String(p.dias), rotulo: p.label }))}
           valor={String(dias)}
           aoMudar={(v) => setDias(Number(v))}
         />
+        </div>
       </div>
 
       {erro && <Alerta tom="perigo" titulo={erro} />}
@@ -175,7 +198,12 @@ export function RelatorioSemanalTab() {
                 className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl px-5 py-4 text-left transition hover:bg-aura-sunken/60"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-aura-graphite">{v.nome}</p>
+                  <p className="text-sm font-semibold text-aura-graphite">
+                    {v.nome}
+                    {loja === "todas" && v.loja && (
+                      <span className="ml-1.5 text-xs font-normal text-aura-graphite-soft">· {v.loja}</span>
+                    )}
+                  </p>
                   <p className="mt-0.5 text-xs text-aura-graphite-soft">
                     {v.fechou} fechou · {v.perdeu} perdeu
                     {v.conversao !== null && ` · ${v.conversao}% de conversão`}
