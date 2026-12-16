@@ -109,7 +109,7 @@ export async function GET(request: Request) {
         .range(de, ate),
     ),
     todasAsLinhas((de, ate) =>
-      supabase.from("vendas").select("id,relacionamento_id,oportunidade_id").lt("data", desdeDia).order("id").range(de, ate),
+      supabase.from("vendas").select("id,relacionamento_id").lt("data", desdeDia).order("id").range(de, ate),
     ),
     todasAsLinhas((de, ate) =>
       supabase

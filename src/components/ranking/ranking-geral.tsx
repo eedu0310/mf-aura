@@ -35,7 +35,7 @@ const moeda = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
 /** Medalha nas três primeiras posições de quem fez algo; número nas demais. */
-function Posicao({ n, comMedalha }: { n: number; comMedalha: boolean }) {
+function Posicao({ n, comMedalha }: { n: number | null; comMedalha: boolean }) {
   const medalha = !comMedalha ? null : n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : null;
   if (medalha) {
     return (
@@ -46,7 +46,7 @@ function Posicao({ n, comMedalha }: { n: number; comMedalha: boolean }) {
   }
   return (
     <span className="flex h-8 w-8 items-center justify-center text-sm font-semibold tabular-nums text-aura-graphite-soft">
-      {n}º
+      {n === null ? "–" : `${n}º`}
     </span>
   );
 }
@@ -162,7 +162,7 @@ export function RankingGeral() {
                       className={`flex items-center gap-3 px-5 py-3 ${sou ? "bg-aura-petrol-500/[0.06]" : ""}`}
                     >
                       <Posicao
-                        n={linha.posicao}
+                        n={linha.semDado ? null : linha.posicao}
                         comMedalha={!linha.semDado && linha.valor > 0 && (!disputa.inversa || disputa.unidade === "dias")}
                       />
                       <div className="min-w-0 flex-1">

@@ -29,7 +29,7 @@ export const MEDIDAS: Medida[] = [
   { valor: "recompra", rotulo: "Recompra", ajuda: "Venda para cliente que já havia comprado antes do período." },
   { valor: "prospeccao_fechada", rotulo: "Prospecção que fechou", ajuda: "Venda de cliente que o vendedor trouxe (sem lead de anúncio, sem contato criado sozinho pelo WhatsApp e sem cadastro feito na hora da venda)." },
   { valor: "ticket_medio", rotulo: "Ticket médio", ajuda: "Faturamento ÷ número de vendas, em reais. Quem não vendeu fica fora desta medida." },
-  { valor: "conversao", rotulo: "Conversão (%)", ajuda: "Ganhos ÷ (ganhos + perdidos) entre os negócios decididos no período. Meta em %." },
+  { valor: "conversao", rotulo: "Conversão (%)", ajuda: "Vendas ÷ (vendas + negócios perdidos) no período. Meta em %." },
   { valor: "preco_mantido", rotulo: "Preço mantido (%)", ajuda: "Quanto do preço de tabela foi mantido nas vendas (100% = sem desconto). Meta em %." },
   { valor: "ciclo_medio", rotulo: "Ciclo médio (dias)", ajuda: "Dias do cadastro do cliente até a venda. Menor é melhor: a meta é o teto." },
   { valor: "cancelamentos", rotulo: "Cancelamentos", ajuda: "Vendas canceladas no período. Menor é melhor: a meta é o máximo aceitável." },

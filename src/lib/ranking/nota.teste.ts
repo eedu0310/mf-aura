@@ -125,6 +125,8 @@ const feito = (medida: string, d: Insumos, extra: Partial<Criterio> = {}) =>
     { owner_id: "p1", relacionamento_id: null, etapa: "Perdidos", updated_at: "2026-11-07T12:00:00Z" },
     { owner_id: "p1", relacionamento_id: null, etapa: "Perdidos", updated_at: "2026-10-07T12:00:00Z" },
   ];
+  const venda = { owner_id: "p1", valor: 100, valor_fechado: 100, relacionamento_id: null, parceiro_id: null, percentual_parceiro: null, data: "2026-11-05" };
+  c.vendas = [venda, venda];
   conferir("conversão: 2 ganhos, 1 perdido no mês", feito("conversao", c).feito, 67);
 }
 
@@ -181,7 +183,6 @@ const feito = (medida: string, d: Insumos, extra: Partial<Criterio> = {}) =>
 {
   const d = base();
   d.oportunidades = [{ id: "o1", owner_id: "p1", relacionamento_id: null, etapa: "Pós-venda", updated_at: "2026-11-20T12:00:00Z" }];
-  d.vendasAnteriores = [{ relacionamento_id: null, oportunidade_id: "o1" }];
   conferir("card vendido antes e mexido agora não é conversão do mês", feito("conversao", d).semDado, true);
   conferir("sem meta aprovada: fora da conta", feito("nao_atingimento", d).semDado, true);
   d.metaDeFaturamento = new Map([["p1", 1000]]);

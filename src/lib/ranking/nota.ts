@@ -1,5 +1,5 @@
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
-import { acharEtapa, ehGanho, ehPerda, ehPosVenda, FUNIL_PADRAO, ordemDe, type ChaveEtapa, type EtapaFunil } from "@/lib/funil";
+import { acharEtapa, ehPerda, FUNIL_PADRAO, ordemDe, type ChaveEtapa, type EtapaFunil } from "@/lib/funil";
 import { participaDaVenda, somaDoVendedor } from "@/lib/parceria";
 import { ehAtividadeDoVendedor } from "@/lib/kpis";
 import { criterioDoBanco, MEDIDAS_CONHECIDAS, MEDIDAS_INVERSAS, NOTA_NEGATIVA_ATE, type AvaliacaoFeita } from "@/lib/ranking/medidas";
@@ -85,7 +85,7 @@ export interface Insumos {
     oportunidade_id?: string | null;
   }[];
   /** Vendas anteriores ao período, para saber quem já era cliente. */
-  vendasAnteriores: { relacionamento_id: string | null; oportunidade_id?: string | null }[];
+  vendasAnteriores: { relacionamento_id: string | null }[];
   /** Avaliações de fato feitas, com a nota quando se sabe (ver avaliacoesFeitas). */
   avaliacoesFeitas?: AvaliacaoFeita[];
   /** Clientes marcados como indicação em qualquer época (a venda vem meses depois). */
@@ -332,30 +332,18 @@ function quantoFez(
     }
 
     case "conversao": {
-      // Ganhos ÷ (ganhos + perdidos) entre os negócios decididos no período.
-      // O ganho vale pela data da VENDA: mexer em dezembro num card vendido em
-      // novembro dava 100% de conversão a quem não vendeu nada (16/12/2026).
-      const vendidaAgora = new Set<string>();
-      const vendidaForaDaConta = new Set<string>();
-      for (const v of d.vendasAnteriores) if (v.oportunidade_id) vendidaForaDaConta.add(v.oportunidade_id);
-      for (const v of d.vendas) {
-        if (v.oportunidade_id) (venceu(v.status) ? vendidaForaDaConta : vendidaAgora).add(v.oportunidade_id);
-      }
-      let ganhos = 0;
-      let perdidos = 0;
-      for (const o of d.oportunidades) {
-        if (o.owner_id !== pessoaId) continue;
-        const virou = ehGanho(o.etapa, funil) || ehPosVenda(o.etapa, funil);
-        if (virou && o.id && vendidaAgora.has(o.id)) {
-          ganhos++;
-          continue;
-        }
-        if (virou && o.id && vendidaForaDaConta.has(o.id)) continue;
+      // Vendas do período ÷ (vendas + negócios perdidos no período). O ganho é
+      // a VENDA, não o card: mexer em dezembro num card vendido em novembro
+      // dava 100% de conversão a quem não vendeu nada (16/12/2026). Assim ela
+      // também bate com a aba de vendas fechadas.
+      const perdidas = new Set(
+        d.oportunidades.filter((o) => o.id && ehPerda(o.etapa, funil)).map((o) => o.id as string),
+      );
+      const ganhos = minhasVendas().filter((v) => !v.oportunidade_id || !perdidas.has(v.oportunidade_id)).length;
+      const perdidos = d.oportunidades.filter((o) => {
         const quando = o.data_perda ?? o.updated_at ?? "";
-        if (!quando || quando < desdeIso) continue;
-        if (virou) ganhos++;
-        else if (ehPerda(o.etapa, funil)) perdidos++;
-      }
+        return o.owner_id === pessoaId && ehPerda(o.etapa, funil) && !!quando && quando >= desdeIso;
+      }).length;
       if (ganhos + perdidos === 0) return null;
       return Math.round((ganhos / (ganhos + perdidos)) * 100);
     }
