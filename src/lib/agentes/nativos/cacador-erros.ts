@@ -32,6 +32,7 @@ import {
   STATUS_LEAD,
   STATUS_POS_VENDA,
   type Risco,
+  quedaDoWhatsapp,
 } from "./equipe-vermelha-regras";
 import { entregarRiscos } from "./equipe-vermelha";
 
@@ -109,6 +110,10 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
       });
     }
   }
+  // O vigia do WhatsApp conta queda de conexão, não erro de cron.
+  errosCron.delete("guardiao-whatsapp");
+  const queda = quedaDoWhatsapp(execCron.filter((e) => e.nome === "guardiao-whatsapp" && e.inicio >= desde24h));
+  if (queda) riscos.push({ chave: "whatsapp-queda", ...queda });
   for (const [nome, n] of errosCron) {
     riscos.push({
       chave: `cron-erro:${nome}`,

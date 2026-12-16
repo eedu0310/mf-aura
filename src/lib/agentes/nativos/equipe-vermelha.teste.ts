@@ -10,6 +10,7 @@ import {
   assinaturaDoErro,
   classificarSondagem,
   cronAtrasado,
+  quedaDoWhatsapp,
   funcoesDoEsquema,
   linkDeTelaValido,
   ordenarRiscos,
@@ -123,6 +124,13 @@ conferir("agentes há 2 h: parou", cronAtrasado("agentes", "2026-11-25T13:00:00-
 conferir("sentinela da tarde anterior às 7h: ok", cronAtrasado("sentinela", "2026-11-24T13:30:00-03:00", new Date("2026-11-25T07:20:00-03:00")), null);
 conferir("sentinela sem rodar há um dia: parou", cronAtrasado("sentinela", "2026-11-24T07:30:00-03:00", new Date("2026-11-25T08:00:00-03:00")), "parou");
 conferir("cron que não está na lista", cronAtrasado("inventado", null, agora), null);
+const retratos = (oks: boolean[]) => oks.map((ok, i) => ({ ok, inicio: new Date(Date.parse("2026-12-14T01:20:00-03:00") + i * 300_000).toISOString() }));
+conferir("WhatsApp sem queda: nada", quedaDoWhatsapp(retratos([true, true, true])), null);
+conferir("WhatsApp: um retrato fora é tropeço, não queda", quedaDoWhatsapp(retratos([true, false, true])), null);
+const voltou = quedaDoWhatsapp(retratos([...Array(22).fill(false), true]));
+conferir("queda que já voltou: média", voltou?.severidade, "media");
+conferir("22 retratos fora = 1 h 50 min", voltou?.detalhe.includes("1 h 50 min"), true);
+conferir("queda que continua: alta", quedaDoWhatsapp(retratos([true, false, false]))?.severidade, "alta");
 
 // ---- erros parecidos contam uma vez
 conferir(

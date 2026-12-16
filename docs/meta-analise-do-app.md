@@ -8,6 +8,30 @@ Com acesso padrão a Meta só entrega ao AURA o que vem de quem tem papel no app
 desenvolvedores, testadores). Clientes reais mandam direct e comentam, mas não chega nada. O
 acesso avançado resolve isso — e ele só sai pela Análise do app.
 
+## Resultado de 16/12/2026 e o que regravar
+
+Aprovadas: `public_profile` e `instagram_basic`. Recusadas só por causa do **vídeo** (o uso foi considerado
+permitido): `instagram_manage_messages` e `instagram_manage_comments`. Reenviar em Análise do app › Solicitar
+novamente, com **um vídeo por permissão**, legendas em inglês e o login completo da Meta no começo dos dois.
+
+**Vídeo 1, mensagens** (o analista pediu os três passos):
+1. Entrar na AURA, Conectar Instagram, tela de permissões da Meta, escolher a conta. Deixar o @ da conta visível.
+2. Com a conta de teste, mandar um direct; na AURA, abrir a conversa e **enviar a resposta ao vivo**.
+3. Abrir o **Instagram** (celular espelhado ou instagram.com) na conta de teste e mostrar a **mesma mensagem** lá.
+
+**Vídeo 2, comentários** (o analista pediu o ciclo completo: criar, editar, apagar e conferir no Instagram):
+1. O mesmo login e escolha da conta.
+2. Na AURA, **responder** um comentário de teste; abrir o post no Instagram e mostrar a resposta.
+3. **Ocultar** e **mostrar** o comentário; conferir no Instagram.
+4. **Apagar** o comentário pela AURA; atualizar o post no Instagram e mostrar que sumiu.
+
+A API do Instagram não edita texto de comentário. Escrever isso nas observações do reenvio:
+
+> The Instagram API does not support editing a comment's text, so our app does not offer it. The screencast shows
+> the full moderation loop available: reply, hide, unhide and delete, with the final state confirmed on Instagram.
+
+---
+
 O que pedir (já está na lista do envio): `instagram_manage_messages`, `instagram_manage_comments`,
 `instagram_basic`, `public_profile`.
 

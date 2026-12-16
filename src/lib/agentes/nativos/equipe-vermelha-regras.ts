@@ -327,6 +327,38 @@ export function cronAtrasado(nome: string, ultimo: string | null, agora: Date): 
   return agora.getTime() - Date.parse(ultimo) > max * 3_600_000 ? "parou" : null;
 }
 
+/** De quanto em quanto tempo o vigia do WhatsApp grava o retrato (guardiao.ts). */
+const RETRATO_DO_WHATSAPP_MIN = 5;
+
+/**
+ * O retrato do vigia do WhatsApp com ok = false não é cron quebrado: é o vigia
+ * dizendo que boa parte das conexões estava fora naquela hora. 16/12/2026: uma
+ * queda de madrugada do lado do WhatsApp virou "o cron guardiao-whatsapp
+ * falhou 22 vezes" e mandou o gestor caçar um erro que não existia. O card
+ * conta a queda: quanto durou e se já voltou. null = sem queda nas 24 h.
+ */
+export function quedaDoWhatsapp(
+  retratos: { inicio: string; ok: boolean }[],
+): { severidade: "alta" | "media"; titulo: string; detalhe: string; comoArrumar: string } | null {
+  const emOrdem = [...retratos].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  const fora = emOrdem.filter((r) => !r.ok);
+  // Um retrato só é um tropeço de até 5 minutos: o vigia já religou.
+  if (fora.length < 2) return null;
+  const minutos = fora.length * RETRATO_DO_WHATSAPP_MIN;
+  const tempo = minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h${minutos % 60 ? ` ${minutos % 60} min` : ""}`;
+  const hora = (iso: string) =>
+    new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const aindaFora = !emOrdem[emOrdem.length - 1].ok;
+  return {
+    severidade: aindaFora ? "alta" : "media",
+    titulo: aindaFora ? "WhatsApp: boa parte das conexões está fora agora" : "WhatsApp teve queda nas últimas 24 h e já voltou",
+    detalhe: `Boa parte das conexões ficou fora por cerca de ${tempo}, entre ${hora(fora[0].inicio)} e ${hora(fora[fora.length - 1].inicio)}.`,
+    comoArrumar: aindaFora
+      ? "O vigia está religando sozinho. Se passar de 1 hora, chame o suporte."
+      : "Nada a fazer: o vigia religou sozinho. Se alguém continuar fora, peça para abrir a tela WhatsApp e ler o QR.",
+  };
+}
+
 /** Junta as mensagens de erro parecidas (sem números, ids e aspas) para contar o mesmo erro uma vez. */
 export function assinaturaDoErro(mensagem: string): string {
   return mensagem
