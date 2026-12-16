@@ -5,6 +5,7 @@
  *   node --experimental-strip-types --no-warnings --import <reg.mjs> src/lib/ranking/nota.teste.ts
  */
 import { calcularNota, type Criterio, type Insumos } from "./nota";
+import { avaliacoesFeitas, comPosicao, criterioDoBanco, criteriosRepetidos, MEDIDAS, medidaParaOBanco } from "./medidas";
 
 let passou = 0;
 const falhas: string[] = [];
@@ -125,6 +126,86 @@ const feito = (medida: string, d: Insumos, extra: Partial<Criterio> = {}) =>
     { owner_id: "p1", relacionamento_id: null, etapa: "Perdidos", updated_at: "2026-10-07T12:00:00Z" },
   ];
   conferir("conversão: 2 ganhos, 1 perdido no mês", feito("conversao", c).feito, 67);
+}
+
+// ---- 16/12/2026: "está puxando a mesma avaliação, positiva e negativa"
+{
+  const d = base();
+  d.avaliacoes = [{ vendedor_id: "p1", enviado_em: null, aberto_em: "2026-11-23T15:00:00Z", confirmado_em: null }];
+  conferir("só abriu o link: nem positiva nem negativa", [feito("avaliacao_positiva", d).feito, feito("avaliacao_negativa", d).feito], [0, 0]);
+  d.avaliacoesFeitas = avaliacoesFeitas(
+    [
+      { venda_id: "v1", vendedor_id: "p1", confirmado_em: "2026-11-10T12:00:00Z" },
+      { venda_id: "v2", vendedor_id: "p1", confirmado_em: "2026-11-11T12:00:00Z" },
+      { venda_id: "v3", vendedor_id: "p1", confirmado_em: "2026-10-11T12:00:00Z" },
+    ],
+    [
+      { venda_id: "v2", vendedor_id: "p1", nota_avaliacao: 3, pos_venda_realizado_em: "2026-11-12T12:00:00Z", updated_at: null },
+      { venda_id: "v3", vendedor_id: "p1", nota_avaliacao: 1, pos_venda_realizado_em: "2026-11-12T12:00:00Z", updated_at: null },
+      { venda_id: "v4", vendedor_id: "p1", nota_avaliacao: 5, pos_venda_realizado_em: null, updated_at: "2026-11-20T12:00:00Z" },
+    ],
+  );
+  conferir("positiva: v1 confirmada sem nota e v4 com 5 estrelas", feito("avaliacao_positiva", d).feito, 2);
+  conferir("negativa: só v2 (v3 é de outubro e não conta de novo)", feito("avaliacao_negativa", d).feito, 1);
+}
+
+// ---- indicação que chegou x indicação que fechou
+{
+  const d = base();
+  d.atividades = [{ owner_id: "p1", tipo: "Visita", origem: "Indicação", relacionamento_id: "r1" }];
+  conferir("indicação sem venda não é fechamento", [feito("indicacao", d).feito, feito("indicacao_fechada", d).feito], [1, 0]);
+  d.clientesIndicados = new Set(["r5"]);
+  const venda = (relacionamento_id: string | null, origem_lead: string | null = null) => ({ owner_id: "p1", valor: 100, valor_fechado: 100, relacionamento_id, origem_lead, parceiro_id: null, percentual_parceiro: null, data: "2026-11-20" });
+  d.vendas = [venda("r1"), venda("r5"), venda(null, "indicacao"), venda("r9")];
+  conferir("indicação que fechou: do mês, de meses antes e pela origem da venda", feito("indicacao_fechada", d).feito, 3);
+}
+
+// ---- fases do funil: o que o vendedor fez, um por cliente, sem a IA
+{
+  const d = base();
+  const a = (titulo: string, relacionamento_id: string, tipo = "Outro", origem: string | null = null) => ({ owner_id: "p1", tipo, titulo, relacionamento_id, origem });
+  d.atividades = [
+    a("Oportunidade movida: Prospecção → Qualificação e Abordagem", "r1"),
+    a("Ligação para Ana", "r1", "Ligação"),
+    a("IA moveu no pipeline: Prospecção → Qualificação e Abordagem", "r2", "WhatsApp", "whatsapp_ia"),
+    a("Oportunidade movida: Negociação → Qualificação e Abordagem", "r3"),
+    a("Etapa alterada no WhatsApp: Prospecção → Apresentação", "r4", "WhatsApp", "whatsapp_ia"),
+    a("Visita ao showroom", "r5", "Visita"),
+    a("Oportunidade movida: Apresentação → Follow-up", "r5"),
+  ];
+  conferir("qualificação: r1 uma vez; IA e volta de etapa não contam", feito("qualificacao", d).feito, 1);
+  conferir("apresentação e follow-up: r4 e r5", feito("apresentacao", d).feito, 2);
+}
+
+// ---- conversão pela data da venda; quanto falta para a meta
+{
+  const d = base();
+  d.oportunidades = [{ id: "o1", owner_id: "p1", relacionamento_id: null, etapa: "Pós-venda", updated_at: "2026-11-20T12:00:00Z" }];
+  d.vendasAnteriores = [{ relacionamento_id: null, oportunidade_id: "o1" }];
+  conferir("card vendido antes e mexido agora não é conversão do mês", feito("conversao", d).semDado, true);
+  conferir("sem meta aprovada: fora da conta", feito("nao_atingimento", d).semDado, true);
+  d.metaDeFaturamento = new Map([["p1", 1000]]);
+  d.vendas = [{ owner_id: "p1", valor: 400, valor_fechado: 400, relacionamento_id: null, parceiro_id: null, percentual_parceiro: null, data: "2026-11-20" }];
+  conferir("faltam 60% da meta", feito("nao_atingimento", d).feito, 60);
+}
+
+// ---- configuração: ida e volta do banco, repetidas e empate
+{
+  // A lista que o banco aceita (migração 118).
+  const aceitas = "avaliacao_conquistada avaliacao_enviada recompra prospeccao_fechada venda_nova venda_lead faturamento prospeccao lead_recebido negociacao atividades crm_em_dia indicacao ticket_medio conversao preco_mantido ciclo_medio cancelamentos atingimento_meta".split(" ");
+  const ruins = MEDIDAS.filter((m) => {
+    const g = medidaParaOBanco(m.valor, null);
+    return !aceitas.includes(g.medida) || criterioDoBanco(g).medida !== m.valor;
+  });
+  conferir("toda medida grava numa aceita pelo banco e volta igual", ruins.map((m) => m.valor), []);
+  conferir("categoria da prospecção é mantida", criterioDoBanco(medidaParaOBanco("prospeccao", "Arquiteto")), { medida: "prospeccao", categoria_alvo: "Arquiteto" });
+  const c = (titulo: string, medida: string, ativo = true, categoria_alvo: string | null = null) => ({ titulo, medida, ativo, categoria_alvo });
+  conferir(
+    "avisa só critérios ligados que contam o mesmo",
+    criteriosRepetidos([c("A", "indicacao"), c("B", "indicacao"), c("C", "indicacao", false), c("D", "prospeccao"), c("E", "prospeccao", true, "Arquiteto")]),
+    [["A", "B"]],
+  );
+  conferir("empate divide a posição", comPosicao([3, 1, 1, 0].map((valor) => ({ valor, semDado: false }))).map((l) => l.posicao), [1, 2, 2, 4]);
 }
 
 if (falhas.length) {

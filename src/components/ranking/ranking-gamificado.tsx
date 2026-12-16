@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Trophy, Medal, Zap } from "lucide-react";
-import { useAppData } from "@/lib/app-data-context";
 import { CardHeader, EstadoVazio } from "@/components/ui";
 
 export function RankingGamificado() {
-  const { vendas, atividades, nomesPorOwnerId } = useAppData();
   const [rankingGeral, setRankingGeral] = useState<Array<{ id: string; nome: string; faturamento: number; vendas: number; atividades: number; pontos: number }>>([]);
 
   useEffect(() => {
@@ -16,61 +14,16 @@ export function RankingGamificado() {
       .catch(() => setRankingGeral([]));
   }, []);
 
-  const todasVendas = Array.isArray(vendas) ? vendas : [];
-  const todasAtividades = Array.isArray(atividades) ? atividades : [];
-
-  // ========== PONTUAÇÃO GAMIFICADA ==========
-  const pontuacaoVendedores = useMemo(() => {
-    const vendedoresMap: Record<string, {
-      valor: number;
-      vendas: number;
-      atividades: number;
-      pontos: number;
-      nomeVendedor?: string;
-    }> = {};
-
-    // Processar vendas
-    todasVendas.forEach((v) => {
-      const vendedorId = v.ownerId || "Sem ID";
-      if (!vendedoresMap[vendedorId]) {
-        vendedoresMap[vendedorId] = { valor: 0, vendas: 0, atividades: 0, pontos: 0 };
-      }
-      vendedoresMap[vendedorId].valor += v.valor || 0;
-      vendedoresMap[vendedorId].vendas += 1;
-      vendedoresMap[vendedorId].nomeVendedor = nomesPorOwnerId[vendedorId] || "Vendedor";
-    });
-
-    // Processar atividades
-    todasAtividades.forEach((a) => {
-      const vendedorId = a.ownerId || "Sem ID";
-      if (!vendedoresMap[vendedorId]) {
-        vendedoresMap[vendedorId] = { valor: 0, vendas: 0, atividades: 0, pontos: 0 };
-      }
-      vendedoresMap[vendedorId].atividades += 1;
-      vendedoresMap[vendedorId].nomeVendedor = nomesPorOwnerId[vendedorId] || "Vendedor";
-    });
-
-    // Calcular pontos (Vendas: 100pts, Atividades: 10pts)
-    Object.keys(vendedoresMap).forEach((id) => {
-      const dados = vendedoresMap[id];
-      dados.pontos = dados.vendas * 100 + dados.atividades * 10;
-    });
-
-    return Object.entries(vendedoresMap)
-      .map(([id, dados]) => ({ id, ...dados }))
-      .sort((a, b) => b.pontos - a.pontos);
-  }, [todasVendas, todasAtividades, nomesPorOwnerId]);
-
-  const pontuacaoVendedoresExibida = rankingGeral.length > 0
-    ? rankingGeral.map((v) => ({
-        id: v.id,
-        valor: v.faturamento,
-        vendas: v.vendas,
-        atividades: v.atividades,
-        pontos: v.pontos,
-        nomeVendedor: v.nome,
-      }))
-    : pontuacaoVendedores;
+  // Só a nota do servidor. Antes, se ela falhasse, a tela inventava outra conta
+  // (100 por venda, 10 por atividade) e o placar mudava sem explicação.
+  const pontuacaoVendedoresExibida = rankingGeral.map((v) => ({
+    id: v.id,
+    valor: v.faturamento,
+    vendas: v.vendas,
+    atividades: v.atividades,
+    pontos: v.pontos,
+    nomeVendedor: v.nome,
+  }));
 
   function getMedalha(posicao: number) {
     if (posicao === 1) return { icon: Trophy, cor: "text-aura-gold", bg: "bg-aura-gold/15" };
@@ -153,7 +106,7 @@ export function RankingGamificado() {
             })}
           </div>
         ) : (
-          <EstadoVazio icone={Trophy} titulo="Sem dados de vendas" />
+          <EstadoVazio icone={Trophy} titulo="Ainda não há pontuação para mostrar neste mês." />
         )}
       </div>
 
@@ -161,9 +114,11 @@ export function RankingGamificado() {
       <div className="rounded-xl border border-aura-mist bg-aura-sunken/50 p-5">
         <p className="mb-3 text-sm font-semibold text-aura-graphite">Como ganhar pontos:</p>
         <div className="space-y-2 text-sm text-aura-graphite-soft">
-          <p>🎯 <span className="font-medium text-aura-graphite">Venda fechada:</span> 100 pontos</p>
-          <p>📞 <span className="font-medium text-aura-graphite">Atividade registrada:</span> 10 pontos</p>
-          <p>⭐ <span className="font-medium text-aura-graphite">Bônus mensal:</span> Top 3 recebe reconhecimento</p>
+          <p>
+            🎯 Os pontos são a <span className="font-medium text-aura-graphite">nota do mês, de 0 a 10</span>: a mesma das
+            outras abas. Cada critério que o gestor definiu vale um peso, e cumprir a meta dele dá o peso inteiro.
+          </p>
+          <p>🔎 Veja em <span className="font-medium text-aura-graphite">Avançado</span> de onde veio cada ponto.</p>
         </div>
       </div>
     </div>

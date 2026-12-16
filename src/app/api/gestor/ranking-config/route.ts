@@ -1,31 +1,10 @@
 import { NextResponse } from "next/server";
 import { getEmpresaAutenticada, mandaNaLoja } from "@/lib/auth-empresa";
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
+import { MEDIDAS, ajudaDaMedida, criterioDoBanco, medidaParaOBanco } from "@/lib/ranking/medidas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** As medidas que o sistema sabe calcular, para a tela montar o seletor. */
-const MEDIDAS = [
-  { valor: "avaliacao_conquistada", rotulo: "Avaliações recebidas", ajuda: "Conta quando o cliente abre o link ou o gestor confirma (pela data da abertura) — não quando o vendedor manda." },
-  { valor: "avaliacao_enviada", rotulo: "Avaliações enviadas", ajuda: "Pedidos de avaliação que o vendedor mandou ao cliente no período." },
-  { valor: "recompra", rotulo: "Recompra", ajuda: "Venda para cliente que já havia comprado antes do período." },
-  { valor: "prospeccao_fechada", rotulo: "Prospecção que fechou", ajuda: "Venda de cliente que o vendedor trouxe (sem lead de anúncio, sem contato criado sozinho pelo WhatsApp e sem cadastro feito na hora da venda)." },
-  { valor: "indicacao", rotulo: "Indicação de clientes", ajuda: "Clientes que chegaram por indicação (atividade com origem Indicação ou contato de origem indicação), um por cliente." },
-  { valor: "ticket_medio", rotulo: "Ticket médio", ajuda: "Faturamento ÷ número de vendas, em reais. Quem não vendeu fica fora desta medida." },
-  { valor: "conversao", rotulo: "Conversão (%)", ajuda: "Ganhos ÷ (ganhos + perdidos) entre os negócios decididos no período. Meta em %." },
-  { valor: "preco_mantido", rotulo: "Preço mantido (%)", ajuda: "Quanto do preço de tabela foi mantido nas vendas (100% = sem desconto). Meta em %." },
-  { valor: "ciclo_medio", rotulo: "Ciclo médio (dias)", ajuda: "Dias do cadastro do cliente até a venda. Menor é melhor: a meta é o teto." },
-  { valor: "cancelamentos", rotulo: "Cancelamentos", ajuda: "Vendas canceladas no período. Menor é melhor: a meta é o máximo aceitável (0 = nenhum)." },
-  { valor: "atingimento_meta", rotulo: "Atingimento da meta (%)", ajuda: "Faturamento ÷ meta de faturamento aprovada do mês. Meta em % (100 = bateu)." },
-  { valor: "venda_lead", rotulo: "Venda de lead fechada", ajuda: "Venda fechada de cliente que veio de anúncio ou campanha de marketing." },
-  { valor: "lead_recebido", rotulo: "Leads recebidos", ajuda: "Leads de anúncio ou campanha que chegaram para a pessoa no período." },
-  { valor: "venda_nova", rotulo: "Vendas fechadas", ajuda: "Quantidade de negócios fechados no período." },
-  { valor: "faturamento", rotulo: "Faturamento", ajuda: "Soma vendida no período, em reais." },
-  { valor: "prospeccao", rotulo: "Prospecção por categoria", ajuda: "Clientes que o vendedor prospectou: contato que ele trouxe (sem anúncio, sem WhatsApp automático) ou atividade de Prospecção, um por cliente. Escolha a categoria no campo ao lado." },
-  { valor: "atividades", rotulo: "Atividades registradas", ajuda: "Quantidade de atividades lançadas no período." },
-  { valor: "crm_em_dia", rotulo: "CRM em dia", ajuda: "Percentual de preenchimento: próximo contato, categoria e último contato. Meta 100." },
-];
 
 const CATEGORIAS = [
   "Cliente Final", "Arquiteto", "Construtora", "Obra",
@@ -55,7 +34,7 @@ export async function GET() {
 
   return NextResponse.json({
     config,
-    criterios: criterios ?? [],
+    criterios: (criterios ?? []).map(criterioDoBanco),
     medidas: MEDIDAS,
     categorias: CATEGORIAS,
   });
@@ -112,12 +91,11 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   const { error } = await sb.from("ranking_criterios").insert({
-    medida: c.medida,
+    ...medidaParaOBanco(c.medida, c.categoriaAlvo ? String(c.categoriaAlvo) : null),
     titulo: String(c.titulo).trim().slice(0, 120),
-    descricao: String(c.descricao ?? "").slice(0, 300) || null,
+    descricao: String(c.descricao ?? "").slice(0, 300) || ajudaDaMedida(c.medida) || null,
     peso: Math.min(Math.max(Number(c.peso) || 1, 0), 10),
     meta_mes: Math.max(Number(c.metaMes) || 1, 0.01),
-    categoria_alvo: c.categoriaAlvo ? String(c.categoriaAlvo) : null,
     ordem: (ultimo?.ordem ?? 0) + 1,
   });
   if (error) return NextResponse.json({ erro: error.message }, { status: 500 });
@@ -144,7 +122,9 @@ export async function PUT(request: Request) {
     if (!MEDIDAS.some((m) => m.valor === c.medida)) {
       return NextResponse.json({ erro: "Essa medida não existe." }, { status: 400 });
     }
-    patch.medida = c.medida;
+    Object.assign(patch, medidaParaOBanco(c.medida, c.categoriaAlvo ? String(c.categoriaAlvo) : null));
+    // A explicação acompanha o que se conta: antes ficava a da medida antiga.
+    if (c.descricao === undefined) patch.descricao = ajudaDaMedida(c.medida).slice(0, 300) || null;
   }
 
   if (!Object.keys(patch).length) {

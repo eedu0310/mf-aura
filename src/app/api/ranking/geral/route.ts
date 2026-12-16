@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getEmpresaAutenticada } from "@/lib/auth-empresa";
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
-import { MEDIDAS_CONHECIDAS, MEDIDAS_INVERSAS, calcularNota, carregarConfigRanking, unidadeDaMedida, type Insumos } from "@/lib/ranking/nota";
+import { calcularNota, carregarConfigRanking, type Insumos } from "@/lib/ranking/nota";
+import { MEDIDAS_CONHECIDAS, MEDIDAS_INVERSAS, ajudaDaMedida, avaliacoesFeitas, comPosicao, unidadeDaMedida } from "@/lib/ranking/medidas";
 import { CARGOS_QUE_VENDEM } from "@/lib/types";
 import { inicioDoMesEmSaoPaulo } from "@/lib/fuso";
 import { ehAtividadeDoVendedor, quantidadeDeVendas, totalVendido } from "@/lib/kpis";
@@ -89,6 +90,9 @@ export async function GET(request: Request) {
     { data: atividades, error: erroAtividades },
     { data: avaliacoes, error: erroAvaliacoes },
     { data: oportunidades, error: erroOportunidades },
+    { data: confirmados, error: erroConfirmados },
+    { data: notasPosVenda, error: erroNotas },
+    { data: indicados, error: erroIndicados },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -105,7 +109,7 @@ export async function GET(request: Request) {
         .range(de, ate),
     ),
     todasAsLinhas((de, ate) =>
-      supabase.from("vendas").select("id,relacionamento_id").lt("data", desdeDia).order("id").range(de, ate),
+      supabase.from("vendas").select("id,relacionamento_id,oportunidade_id").lt("data", desdeDia).order("id").range(de, ate),
     ),
     todasAsLinhas((de, ate) =>
       supabase
@@ -136,6 +140,33 @@ export async function GET(request: Request) {
       supabase
         .from("oportunidades")
         .select("id,owner_id,relacionamento_id,etapa,updated_at,data_perda")
+        .order("id")
+        .range(de, ate),
+    ),
+    // Sem filtro de data: a venda já confirmada num mês anterior não pode
+    // contar de novo pela nota do pós-venda.
+    todasAsLinhas((de, ate) =>
+      supabase
+        .from("pedidos_avaliacao")
+        .select("id,venda_id,vendedor_id,confirmado_em")
+        .not("confirmado_em", "is", null)
+        .order("id")
+        .range(de, ate),
+    ),
+    todasAsLinhas((de, ate) =>
+      supabase
+        .from("pos_vendas")
+        .select("id,venda_id,vendedor_id,nota_avaliacao,pos_venda_realizado_em,updated_at")
+        .not("nota_avaliacao", "is", null)
+        .order("id")
+        .range(de, ate),
+    ),
+    todasAsLinhas((de, ate) =>
+      supabase
+        .from("atividades")
+        .select("id,relacionamento_id")
+        .ilike("origem", "indica%")
+        .not("relacionamento_id", "is", null)
         .order("id")
         .range(de, ate),
     ),
@@ -170,7 +201,8 @@ export async function GET(request: Request) {
    * decidindo bônus em cima de número cortado, sem ninguém saber.
    */
   const erroDados =
-    erroVendas || erroVendasAnteriores || erroRelacionamentos || erroAtividades || erroAvaliacoes || erroOportunidades;
+    erroVendas || erroVendasAnteriores || erroRelacionamentos || erroAtividades || erroAvaliacoes || erroOportunidades ||
+    erroConfirmados || erroNotas || erroIndicados;
   if (erroPessoas || erroDados) {
     if (erroDados) console.error("[ranking/geral] leitura incompleta:", erroDados);
     return NextResponse.json({ erro: "Não consegui carregar o ranking." }, { status: 500 });
@@ -195,6 +227,8 @@ export async function GET(request: Request) {
     avaliacoes: (avaliacoes ?? []) as Insumos["avaliacoes"],
     oportunidades: (oportunidades ?? []) as Insumos["oportunidades"],
     metaDeFaturamento,
+    avaliacoesFeitas: avaliacoesFeitas(confirmados, notasPosVenda),
+    clientesIndicados: new Set(indicados.map((a) => a.relacionamento_id as string)),
     /*
      * Sem funil específico aqui de propósito: este ranking é do GRUPO, com as
      * quatro lojas juntas, e cada uma pode ter o seu. O único uso do funil na
@@ -216,12 +250,12 @@ export async function GET(request: Request) {
     .map((c) => ({
       id: c.id,
       titulo: c.titulo,
-      descricao: c.descricao ?? "",
+      descricao: c.descricao || ajudaDaMedida(c.medida),
       medida: c.medida,
       unidade: unidadeDaMedida(c.medida),
       /** Menor é melhor (ciclo, cancelamentos): o primeiro é o de menor valor. */
       inversa: MEDIDAS_INVERSAS.has(c.medida),
-      linhas: notas
+      linhas: comPosicao(notas
         .map((n) => {
           const parcela = n.parcelas.find((p) => p.criterioId === c.id);
           return {
@@ -238,8 +272,7 @@ export async function GET(request: Request) {
             Number(a.semDado) - Number(b.semDado) ||
             (MEDIDAS_INVERSAS.has(c.medida) ? a.valor - b.valor : b.valor - a.valor) ||
             a.nome.localeCompare(b.nome, "pt-BR"),
-        )
-        .map((l, i) => ({ ...l, posicao: i + 1 })),
+        )),
     }));
 
   const vendasValidas = insumos.vendas.filter((v) => !/cancel/i.test(v.status ?? ""));

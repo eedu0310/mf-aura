@@ -18,6 +18,7 @@ interface Disputa {
   id: string;
   titulo: string;
   descricao: string;
+  medida: string;
   unidade: "moeda" | "quantidade" | "percentual" | "dias";
   /** Menor é melhor (ciclo, cancelamentos). */
   inversa?: boolean;
@@ -33,9 +34,9 @@ interface Resposta {
 const moeda = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
-/** Medalha nas três primeiras posições, número nas demais. */
-function Posicao({ n }: { n: number }) {
-  const medalha = n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : null;
+/** Medalha nas três primeiras posições de quem fez algo; número nas demais. */
+function Posicao({ n, comMedalha }: { n: number; comMedalha: boolean }) {
+  const medalha = !comMedalha ? null : n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : null;
   if (medalha) {
     return (
       <span className="flex h-8 w-8 items-center justify-center text-lg" aria-label={`${n}º lugar`}>
@@ -124,15 +125,22 @@ export function RankingGeral() {
                     {disputa.titulo}
                   </h3>
                   <p className="text-xs text-aura-graphite-soft">
-                    {disputa.descricao} · {dados.periodo} · todas as lojas
+                    {[disputa.descricao, dados.periodo, "todas as lojas"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
-                {minhaLinha && (
+                {minhaLinha && !minhaLinha.semDado && (minhaLinha.valor > 0 || disputa.inversa) && (
                   <p className="text-xs font-medium text-aura-petrol-600">
                     Você está em {minhaLinha.posicao}º de {disputa.linhas.length}
                   </p>
                 )}
               </header>
+
+              {(disputa.medida === "atingimento_meta" || disputa.medida === "nao_atingimento") &&
+                disputa.linhas.some((l) => l.semDado) && (
+                  <p className="border-b border-aura-mist px-5 py-3 text-xs text-aura-graphite-soft">
+                    Quem aparece com “—” ainda não tem a meta do mês aprovada pelo gestor.
+                  </p>
+                )}
 
               <ul className="divide-y divide-aura-mist">
                 {disputa.linhas.map((linha) => {
@@ -153,7 +161,10 @@ export function RankingGeral() {
                       key={linha.id}
                       className={`flex items-center gap-3 px-5 py-3 ${sou ? "bg-aura-petrol-500/[0.06]" : ""}`}
                     >
-                      <Posicao n={linha.posicao} />
+                      <Posicao
+                        n={linha.posicao}
+                        comMedalha={!linha.semDado && linha.valor > 0 && (!disputa.inversa || disputa.unidade === "dias")}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-aura-graphite">
                           {linha.nome}

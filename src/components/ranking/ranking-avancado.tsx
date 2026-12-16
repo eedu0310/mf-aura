@@ -89,7 +89,7 @@ export function RankingAvancado() {
   const media = notas.reduce((s, n) => s + n.nota, 0) / notas.length;
   const faturamentoTotal = notas.reduce((s, n) => s + faturamentoDe(n.vendedorId), 0);
   const avaliacoes = notas.reduce(
-    (s, n) => s + (n.parcelas.find((p) => p.medida === "avaliacao_conquistada")?.feito ?? 0),
+    (s, n) => s + (n.parcelas.find((p) => p.medida === "avaliacao_positiva" || p.medida === "avaliacao_conquistada")?.feito ?? 0),
     0,
   );
   const comBonus = notas.filter((n) => n.bonus).length;

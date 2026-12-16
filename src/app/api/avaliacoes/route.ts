@@ -58,6 +58,27 @@ export async function PATCH(request: Request) {
     // Desfazer guarda QUEM desfez (com confirmado_em vazio): é a marca que
     // impede o rastreio da conversa de confirmar de novo sozinho.
     patch.confirmado_por = auth.userId;
+
+    // As estrelas que o cliente deu, para o ranking separar boa de ruim
+    // (16/12/2026). Ficam no pós-venda da venda, onde as notas já moravam.
+    if (corpo.nota !== undefined) {
+      const nota = corpo.confirmado && corpo.nota !== null ? Number(corpo.nota) : null;
+      if (nota !== null && !(Number.isInteger(nota) && nota >= 1 && nota <= 5)) {
+        return NextResponse.json({ erro: "A nota vai de 1 a 5 estrelas." }, { status: 400 });
+      }
+      const { data: pedido } = await auth.supabase.from("pedidos_avaliacao").select("venda_id").eq("id", id).maybeSingle();
+      const { data: mudou, error: erroNota } = pedido?.venda_id
+        ? await auth.supabase
+            .from("pos_vendas")
+            .update({ avaliou_loja: Boolean(corpo.confirmado), nota_avaliacao: nota, updated_at: agora })
+            .eq("venda_id", pedido.venda_id)
+            .select("id")
+        : { data: [], error: null };
+      if (erroNota) return NextResponse.json({ erro: erroNota.message }, { status: 500 });
+      if (nota !== null && !mudou?.length) {
+        return NextResponse.json({ erro: "Esta venda não tem ficha de pós-venda para guardar a nota." }, { status: 409 });
+      }
+    }
   }
 
   if (!Object.keys(patch).length) {

@@ -1,7 +1,8 @@
 import { getSupabaseServiceClient } from "@/lib/supabase/service";
-import { ehGanho, ehPerda, ehPosVenda, FUNIL_PADRAO, type EtapaFunil } from "@/lib/funil";
+import { acharEtapa, ehGanho, ehPerda, ehPosVenda, FUNIL_PADRAO, ordemDe, type ChaveEtapa, type EtapaFunil } from "@/lib/funil";
 import { participaDaVenda, somaDoVendedor } from "@/lib/parceria";
 import { ehAtividadeDoVendedor } from "@/lib/kpis";
+import { criterioDoBanco, MEDIDAS_CONHECIDAS, MEDIDAS_INVERSAS, NOTA_NEGATIVA_ATE, type AvaliacaoFeita } from "@/lib/ranking/medidas";
 
 /**
  * A nota do mês, de 0 a 10.
@@ -84,7 +85,11 @@ export interface Insumos {
     oportunidade_id?: string | null;
   }[];
   /** Vendas anteriores ao período, para saber quem já era cliente. */
-  vendasAnteriores: { relacionamento_id: string | null }[];
+  vendasAnteriores: { relacionamento_id: string | null; oportunidade_id?: string | null }[];
+  /** Avaliações de fato feitas, com a nota quando se sabe (ver avaliacoesFeitas). */
+  avaliacoesFeitas?: AvaliacaoFeita[];
+  /** Clientes marcados como indicação em qualquer época (a venda vem meses depois). */
+  clientesIndicados?: Set<string>;
   relacionamentos: {
     id: string;
     owner_id: string | null;
@@ -126,39 +131,6 @@ export interface Insumos {
    * fechada — e é essa conta que decide o bônus de cliente novo.
    */
   funil?: EtapaFunil[];
-}
-
-/** As medidas que esta versão sabe calcular. Critério com outra medida (ex.: a antiga "negociacao") é ignorado. */
-export const MEDIDAS_CONHECIDAS = new Set([
-  "avaliacao_conquistada",
-  "avaliacao_enviada",
-  "recompra",
-  "prospeccao_fechada",
-  "venda_nova",
-  "faturamento",
-  "prospeccao",
-  "lead_recebido",
-  "venda_lead",
-  "indicacao",
-  "ticket_medio",
-  "conversao",
-  "preco_mantido",
-  "ciclo_medio",
-  "cancelamentos",
-  "atingimento_meta",
-  "atividades",
-  "crm_em_dia",
-]);
-
-/** Menor é melhor: a meta é o teto aceitável. */
-export const MEDIDAS_INVERSAS = new Set(["ciclo_medio", "cancelamentos"]);
-
-/** Como mostrar o número de cada medida. */
-export function unidadeDaMedida(medida: string): "moeda" | "quantidade" | "percentual" | "dias" {
-  if (medida === "faturamento" || medida === "ticket_medio") return "moeda";
-  if (medida === "conversao" || medida === "preco_mantido" || medida === "atingimento_meta" || medida === "crm_em_dia") return "percentual";
-  if (medida === "ciclo_medio") return "dias";
-  return "quantidade";
 }
 
 /** Quanto do CRM está preenchido, de 0 a 100. É o portão do bônus. */
@@ -209,6 +181,30 @@ function trazidosPeloVendedor(pessoaId: string, d: Insumos) {
   });
 }
 
+/**
+ * Clientes que o vendedor trabalhou numa fase do funil: ele mesmo avançou o
+ * card até ela, ou registrou uma atividade desse tipo. Um por cliente.
+ * "IA moveu…" fica de fora: foi por contar esses que "Negociação" saiu da nota.
+ */
+function clientesNaFase(pessoaId: string, d: Insumos, funil: EtapaFunil[], chaves: ChaveEtapa[], tipos: RegExp): number {
+  const clientes = new Set<string>();
+  for (const a of d.atividades) {
+    if (a.owner_id !== pessoaId) continue;
+    const mov = /^(?:Oportunidade movida|Etapa alterada no WhatsApp): (.+?) → (.+)$/.exec(a.titulo ?? "");
+    let conta = false;
+    if (mov) {
+      const para = acharEtapa(mov[2].trim(), funil);
+      conta = !!para?.chave && chaves.includes(para.chave) && ordemDe(mov[2].trim(), funil) > ordemDe(mov[1].trim(), funil);
+    } else {
+      conta = tipos.test(a.tipo ?? "") && ehAtividadeDoVendedor(a);
+    }
+    if (!conta) continue;
+    const chave = a.relacionamento_id ?? (a.cliente_nome ?? "").trim().toLowerCase();
+    if (chave) clientes.add(chave);
+  }
+  return clientes.size;
+}
+
 /** Quanto a pessoa fez, na unidade de cada medida. null = não tinha como ter (fica fora da conta dela). */
 function quantoFez(
   medida: string,
@@ -226,6 +222,29 @@ function quantoFez(
         const quando = a.confirmado_em ?? a.aberto_em;
         return a.vendedor_id === pessoaId && !!quando && quando >= desdeIso;
       }).length;
+
+    case "avaliacao_positiva":
+    case "avaliacao_negativa":
+      return (d.avaliacoesFeitas ?? []).filter((a) => {
+        if (a.vendedor_id !== pessoaId || a.quando < desdeIso) return false;
+        const negativa = a.nota !== null && a.nota <= NOTA_NEGATIVA_ATE;
+        return negativa === (medida === "avaliacao_negativa");
+      }).length;
+
+    case "qualificacao":
+      return clientesNaFase(pessoaId, d, funil, ["qualificacao"], /^(liga|e-?mail)/i);
+
+    case "apresentacao":
+      return clientesNaFase(pessoaId, d, funil, ["apresentacao", "followup"], /^(follow|or[çc]amento|reuni|visita)/i);
+
+    case "indicacao_fechada": {
+      const indicados = new Set(d.clientesIndicados ?? []);
+      for (const r of d.relacionamentos) if (r.origem_lead === "indicacao") indicados.add(r.id);
+      for (const a of d.atividades) if (a.relacionamento_id && /^indica/i.test(a.origem ?? "")) indicados.add(a.relacionamento_id);
+      return minhasVendas().filter(
+        (v) => v.origem_lead === "indicacao" || (!!v.relacionamento_id && indicados.has(v.relacionamento_id)),
+      ).length;
+    }
 
     case "avaliacao_enviada":
       // Pela data do envio. Link aberto sem envio registrado também foi enviado.
@@ -314,13 +333,27 @@ function quantoFez(
 
     case "conversao": {
       // Ganhos ÷ (ganhos + perdidos) entre os negócios decididos no período.
+      // O ganho vale pela data da VENDA: mexer em dezembro num card vendido em
+      // novembro dava 100% de conversão a quem não vendeu nada (16/12/2026).
+      const vendidaAgora = new Set<string>();
+      const vendidaForaDaConta = new Set<string>();
+      for (const v of d.vendasAnteriores) if (v.oportunidade_id) vendidaForaDaConta.add(v.oportunidade_id);
+      for (const v of d.vendas) {
+        if (v.oportunidade_id) (venceu(v.status) ? vendidaForaDaConta : vendidaAgora).add(v.oportunidade_id);
+      }
       let ganhos = 0;
       let perdidos = 0;
       for (const o of d.oportunidades) {
         if (o.owner_id !== pessoaId) continue;
+        const virou = ehGanho(o.etapa, funil) || ehPosVenda(o.etapa, funil);
+        if (virou && o.id && vendidaAgora.has(o.id)) {
+          ganhos++;
+          continue;
+        }
+        if (virou && o.id && vendidaForaDaConta.has(o.id)) continue;
         const quando = o.data_perda ?? o.updated_at ?? "";
         if (!quando || quando < desdeIso) continue;
-        if (ehGanho(o.etapa, funil) || ehPosVenda(o.etapa, funil)) ganhos++;
+        if (virou) ganhos++;
         else if (ehPerda(o.etapa, funil)) perdidos++;
       }
       if (ganhos + perdidos === 0) return null;
@@ -372,6 +405,11 @@ function quantoFez(
       return doVendedor.filter(
         (v) => venceu(v.status) || (!!v.oportunidade_id && perdidas.has(v.oportunidade_id)),
       ).length;
+    }
+
+    case "nao_atingimento": {
+      const atingiu = quantoFez("atingimento_meta", null, pessoaId, d, desdeIso);
+      return atingiu === null ? null : Math.max(0, 100 - atingiu);
     }
 
     case "atingimento_meta": {
@@ -462,6 +500,6 @@ export async function carregarConfigRanking() {
       bonus_descricao: "Bônus mensal da equipe",
       mf_no_ranking_do_grupo: false,
     },
-    criterios: (criterios ?? []) as Criterio[],
+    criterios: ((criterios ?? []) as Criterio[]).map(criterioDoBanco),
   };
 }

@@ -20,6 +20,8 @@ interface Pedido {
   enviado_em: string | null;
   aberto_em: string | null;
   confirmado_em: string | null;
+  /** Estrelas que o cliente deu, quando alguém informou. */
+  nota: number | null;
   criado_em: string;
 }
 
@@ -84,12 +86,21 @@ export function AvaliacoesTab() {
     await carregar();
   }
 
-  async function confirmar(id: string, valor: boolean) {
-    await fetch("/api/avaliacoes", {
+  /** "" = não avaliou; "sem" = avaliou, nota desconhecida; "1" a "5" = estrelas. */
+  async function confirmar(id: string, valor: string) {
+    const res = await fetch("/api/avaliacoes", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, confirmado: valor }),
+      body: JSON.stringify({
+        id,
+        confirmado: valor !== "",
+        nota: /^[1-5]$/.test(valor) ? Number(valor) : null,
+      }),
     });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      window.alert(`Não salvou: ${j.erro ?? "erro no servidor"}`);
+    }
     await carregar();
   }
 
@@ -224,7 +235,7 @@ export function AvaliacoesTab() {
       <Card>
         <CardHeader
           titulo="Últimas vendas"
-          descricao="O sistema sabe quando o cliente abriu o link. Quem de fato avaliou, só você consegue confirmar — o Google não avisa ninguém."
+          descricao="O sistema sabe quando o cliente abriu o link. Quem de fato avaliou, só você consegue confirmar — o Google não avisa ninguém. Escolha as estrelas: de 1 a 3 conta como avaliação negativa no ranking."
         />
 
         {pedidos.length === 0 ? (
@@ -240,7 +251,9 @@ export function AvaliacoesTab() {
                   <p className="text-xs text-aura-graphite-soft">
                     {p.empresa} ·{" "}
                     {p.confirmado_em
-                      ? "avaliou"
+                      ? p.nota
+                        ? `avaliou com ${p.nota} ${p.nota === 1 ? "estrela" : "estrelas"}`
+                        : "avaliou"
                       : p.aberto_em
                         ? "abriu o link"
                         : p.enviado_em
@@ -248,17 +261,20 @@ export function AvaliacoesTab() {
                           : "não pediu ainda"}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void confirmar(p.id, !p.confirmado_em)}
-                  className={
-                    p.confirmado_em
-                      ? "aura-btn aura-btn-sm shrink-0 bg-aura-success/10 text-aura-success"
-                      : classeBotao("secundario", "sm", "shrink-0")
-                  }
+                <select
+                  aria-label={`Avaliação de ${p.cliente ?? "Cliente"}`}
+                  value={!p.confirmado_em ? "" : p.nota ? String(p.nota) : "sem"}
+                  onChange={(e) => void confirmar(p.id, e.target.value)}
+                  className="aura-input w-44 shrink-0"
                 >
-                  {p.confirmado_em ? "Avaliou ✓" : "Marcar como avaliou"}
-                </button>
+                  <option value="">Ainda não avaliou</option>
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      Avaliou: {n} {n === 1 ? "estrela" : "estrelas"}
+                    </option>
+                  ))}
+                  <option value="sem">Avaliou (não sei a nota)</option>
+                </select>
               </li>
             ))}
           </ul>

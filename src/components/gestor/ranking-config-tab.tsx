@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, Loader2, Plus, Trash2, Trophy } from "lucide-react";
 import { Alerta, Card, CardHeader, classeBotao } from "@/components/ui";
+import { criteriosRepetidos, unidadeDaMedida } from "@/lib/ranking/medidas";
+
+/** "Meta no mês (R$)": sem a unidade, "10" no ticket médio virou meta de dez reais. */
+const UNIDADE = { moeda: " (R$)", percentual: " (%)", dias: " (dias)", quantidade: "" } as const;
+const rotuloDaMeta = (medida: string) => `Meta no mês${UNIDADE[unidadeDaMedida(medida)]}`;
 
 interface Criterio {
   id: string;
@@ -152,6 +157,16 @@ export function RankingConfigTab() {
         />
       )}
 
+      {criteriosRepetidos(criterios).map((grupo) => (
+        <Alerta
+          key={grupo.join("|")}
+          tom="atencao"
+          icone={AlertTriangle}
+          titulo={`${grupo.join(" e ")} contam a mesma coisa.`}
+          descricao="No ranking essas abas mostram o mesmo número. Troque o campo “O que conta” de uma delas ou desligue-a."
+        />
+      ))}
+
       {/* Critérios */}
       <Card>
         <CardHeader
@@ -215,7 +230,7 @@ export function RankingConfigTab() {
                 </label>
 
                 <label className="w-28 text-xs font-medium text-aura-graphite-soft">
-                  Meta no mês
+                  {rotuloDaMeta(c.medida)}
                   <input
                     type="number"
                     step="1"
@@ -325,7 +340,7 @@ export function RankingConfigTab() {
             </label>
 
             <label className="w-28 text-xs font-medium text-aura-graphite-soft">
-              Meta no mês
+              {rotuloDaMeta(novo.medida)}
               <input
                 type="number"
                 step="1"

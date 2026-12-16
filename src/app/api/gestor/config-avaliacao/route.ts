@@ -28,7 +28,7 @@ export async function GET() {
   let consultaConfig = sb.from("config_avaliacao").select("*").order("empresa");
   let consultaPedidos = sb
     .from("pedidos_avaliacao")
-    .select("id, empresa, cliente, vendedor_id, enviado_em, aberto_em, confirmado_em, criado_em")
+    .select("id, venda_id, empresa, cliente, vendedor_id, enviado_em, aberto_em, confirmado_em, criado_em")
     .order("criado_em", { ascending: false })
     .limit(100);
   if (!vejoTodasAsLojas(auth)) {
@@ -37,7 +37,13 @@ export async function GET() {
   }
   const [{ data: config }, { data: pedidos }] = await Promise.all([consultaConfig, consultaPedidos]);
 
-  const lista = pedidos ?? [];
+  // As estrelas moram no pós-venda da mesma venda.
+  const vendaIds = (pedidos ?? []).map((p) => p.venda_id).filter(Boolean) as string[];
+  const { data: notas } = vendaIds.length
+    ? await sb.from("pos_vendas").select("venda_id, nota_avaliacao").in("venda_id", vendaIds)
+    : { data: [] };
+  const notaDe = new Map((notas ?? []).map((n) => [n.venda_id as string, n.nota_avaliacao as number | null]));
+  const lista = (pedidos ?? []).map((p) => ({ ...p, nota: (p.venda_id && notaDe.get(p.venda_id)) || null }));
   return NextResponse.json({
     config: config ?? [],
     pedidos: lista,
