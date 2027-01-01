@@ -4,7 +4,7 @@
  * Rodar com:
  *   node --experimental-strip-types --no-warnings --import <reg.mjs> src/lib/conhecimento/drive-publico.teste.ts
  */
-import { ehInterno, idDaFonte, lerListagem, lojasDoArquivo, marcaDaFonte, modificadoDaFonte, nomeBase, semRepetidos, viraTexto, type ArquivoFonte } from "./drive-publico";
+import { ehInterno, idDaFonte, lerListagem, lojasDoArquivo, marcaDaFonte, modificadoDaFonte, nomeBase, semRepetidos, tempoParaBaixar, viraTexto, type ArquivoFonte } from "./drive-publico";
 
 let passou = 0;
 const falhas: string[] = [];
@@ -16,6 +16,12 @@ function conferir(oque: string, real: unknown, esperado: unknown) {
 }
 
 const TODAS = ["MF International", "LF Lareiras", "A&G Aquecimento", "Sole Aquecimento"];
+
+// ---- tempo de cada download (o corpo do arquivo conta no prazo da rodada)
+conferir("rodada no começo: teto de 60 s", tempoParaBaixar(190_000, 45_000), 60_000);
+conferir("rodada no fim: só o que sobra antes da folga", tempoParaBaixar(70_000, 45_000), 25_000);
+conferir("sem tempo nem para 10 s: não começa", tempoParaBaixar(50_000, 45_000), null);
+conferir("prazo já passou: não começa", tempoParaBaixar(-5_000, 45_000), null);
 
 // ---- para qual loja vai
 conferir("subpasta A&G dentro de 'LF e A&G' é só da A&G", lojasDoArquivo("Tabelas de preços LF e A&G / A&G", "Tabela AEG 2026 - V2.pdf"), ["A&G Aquecimento"]);

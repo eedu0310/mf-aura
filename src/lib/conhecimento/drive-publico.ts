@@ -181,6 +181,22 @@ export function modificadoDaFonte(descricao: string | null | undefined): string 
 
 const TEMPO_MS = 30_000;
 
+/** Teto de um download inteiro (cabeçalho + corpo). */
+export const TEMPO_MAXIMO_DOWNLOAD_MS = 60_000;
+
+/**
+ * Quanto tempo um download pode levar, dado quanto resta da rodada e a folga
+ * que precisa sobrar para ler o texto e gravar. null = não dá para começar.
+ *
+ * 01/01/2027: o Bibliotecário falhou 2 vezes por "passou do prazo de 200 s".
+ * O download só tinha prazo até chegar o cabeçalho; o corpo (até 40 MB) podia
+ * demorar o quanto o Drive quisesse e a rodada era cortada sem gravar nada.
+ */
+export function tempoParaBaixar(restaMs: number, folgaMs: number, minimoMs = 10_000): number | null {
+  const cabe = Math.min(TEMPO_MAXIMO_DOWNLOAD_MS, restaMs - folgaMs);
+  return cabe >= minimoMs ? cabe : null;
+}
+
 async function buscar(url: string): Promise<Response> {
   const controle = new AbortController();
   const t = setTimeout(() => controle.abort(), TEMPO_MS);
@@ -211,8 +227,24 @@ export async function percorrer(pasta: PastaFonte, prof = 0, caminho = pasta.nom
 /** Acima disto o arquivo não é baixado (catálogo de 100 MB pesa na VPS e raramente tem texto). */
 export const MAIOR_ARQUIVO = 40 * 1024 * 1024;
 
-/** Baixa o arquivo (ou exporta o Google Docs/Planilhas/Apresentações como texto). Devolve o nome para o extrator. */
-export async function baixar(a: ItemDrive): Promise<{ buffer: Buffer; nomeParaLer: string }> {
+/**
+ * Baixa o arquivo (ou exporta o Google Docs/Planilhas/Apresentações como texto). Devolve o nome para o extrator.
+ * O prazo (`tempoMs`) vale até o último byte do corpo, não só até o cabeçalho.
+ */
+export async function baixar(a: ItemDrive, tempoMs = TEMPO_MAXIMO_DOWNLOAD_MS): Promise<{ buffer: Buffer; nomeParaLer: string }> {
+  const controle = new AbortController();
+  const t = setTimeout(() => controle.abort(), tempoMs);
+  try {
+    return await baixarCom(a, controle.signal);
+  } catch (e) {
+    if (controle.signal.aborted) throw new Error(`o download passou de ${Math.round(tempoMs / 1000)} s`);
+    throw e;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function baixarCom(a: ItemDrive, sinal: AbortSignal): Promise<{ buffer: Buffer; nomeParaLer: string }> {
   const url =
     a.tipo === "google-document"
       ? `https://docs.google.com/document/d/${a.id}/export?format=txt`
@@ -221,7 +253,7 @@ export async function baixar(a: ItemDrive): Promise<{ buffer: Buffer; nomeParaLe
         : a.tipo === "google-presentation"
           ? `https://docs.google.com/presentation/d/${a.id}/export/txt`
           : `https://drive.usercontent.google.com/download?id=${a.id}&export=download&confirm=t`;
-  const r = await buscar(url);
+  const r = await fetch(url, { signal: sinal, redirect: "follow" });
   if (!r.ok) throw new Error(`Drive respondeu ${r.status}`);
   const tamanho = Number(r.headers.get("content-length") ?? 0);
   if (tamanho > MAIOR_ARQUIVO) {
