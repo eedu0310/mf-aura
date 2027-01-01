@@ -49,6 +49,8 @@ import {
   nomeBase,
   percorrer,
   semRepetidos,
+  tempoParaBaixar,
+  TEMPO_MAXIMO_DOWNLOAD_MS,
   type ArquivoFonte,
 } from "@/lib/conhecimento/drive-publico";
 import { chaveDe, lerTudo, plural, responsaveisDaLoja } from "./comum";
@@ -157,12 +159,20 @@ export function tituloDoArquivo(a: Pick<ArquivoFonte, "nome" | "caminho">): stri
 async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
   const { sb } = ctx;
   const comecou = Date.now();
-  const temTempo = () => (ctx.prazo !== undefined ? ctx.prazo - Date.now() > FOLGA_MS : Date.now() - comecou < 180_000);
+  const resta = () => (ctx.prazo !== undefined ? ctx.prazo - Date.now() : 180_000 + FOLGA_MS - (Date.now() - comecou));
+  const temTempo = () => resta() > FOLGA_MS;
 
   // 1. O que tem no Drive (pasta que falhar não derruba as outras).
+  // 01/01/2027: com o Drive lento, listar as pastas também conta no prazo de
+  // 200 s da rodada; pasta que não coube fica para a próxima.
   const errosDePasta: string[] = [];
   const todos: ArquivoFonte[] = [];
+  let pastasAdiadas = 0;
   for (const pasta of PASTAS_DO_LINKTREE) {
+    if (!temTempo()) {
+      pastasAdiadas++;
+      continue;
+    }
     try {
       todos.push(...(await percorrer(pasta)));
     } catch (e) {
@@ -247,9 +257,16 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
       continue;
     }
     let texto = t.textoPronto ?? "";
+    // O download só leva o tempo que cabe na rodada (antes, um arquivo lento
+    // segurava a rodada até o motor cortar com "passou do prazo de 200 s").
+    const tempoDownload = texto ? TEMPO_MAXIMO_DOWNLOAD_MS : tempoParaBaixar(resta(), FOLGA_MS);
+    if (tempoDownload === null) {
+      adiados++;
+      continue;
+    }
     try {
       if (!texto) {
-        const { buffer, nomeParaLer } = await baixar(t.fonte);
+        const { buffer, nomeParaLer } = await baixar(t.fonte, tempoDownload);
         const lido = await extrairTexto(nomeParaLer, "", buffer);
         texto = lido.texto;
       }
@@ -257,6 +274,12 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
       if (!pareceTextoEmPortugues(texto)) throw new Error("não está em português");
     } catch (e) {
       const motivo = (e as Error).message.slice(0, 160);
+      // Download cortado por falta de tempo da rodada (não pelo teto normal)
+      // não é defeito do arquivo: tenta de novo na próxima, sem aviso.
+      if (tempoDownload < TEMPO_MAXIMO_DOWNLOAD_MS && motivo.startsWith("o download passou")) {
+        adiados++;
+        continue;
+      }
       falhasLembradas.set(chaveFalha, { motivo, em: Date.now() });
       naoLidos.push({ nome: t.fonte.nome, motivo });
       continue;
@@ -327,6 +350,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
     (adiados ? `, ${adiados} para a próxima rodada` : "") +
     (unicos.length ? `, ${unicos.length} sem texto legível` : "") +
     (errosDePasta.length ? `; ${errosDePasta.length} pasta(s) com erro` : "") +
+    (pastasAdiadas ? `; ${pastasAdiadas} pasta(s) para a próxima rodada` : "") +
     ".";
   return {
     resumo,
@@ -354,6 +378,7 @@ async function executar(ctx: ContextoAgente): Promise<ResultadoAgente> {
       naoLidos: unicos.length,
       adiados,
       pastasComErro: errosDePasta.length,
+      pastasAdiadas,
     },
   };
 }
